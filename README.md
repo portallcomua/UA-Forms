@@ -1,6 +1,6 @@
 # UA Forms
 
-**UA Forms** by UAServer — a WordPress form builder with reusable templates, contact fields, email notifications and spam controls.
+**UA Forms 1.0.1** by UAServer — a WordPress form builder with reusable templates, contact fields, email notifications and spam controls.
 
 ## Install
 1. Upload the plugin ZIP to WordPress → Plugins → Add New → Upload Plugin.
