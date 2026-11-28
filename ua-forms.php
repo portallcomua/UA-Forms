@@ -64,16 +64,16 @@ final class UA_Forms {
  private function schema($id){$v=get_post_meta($id,'_uaf_schema',true);return is_array($v)?$v:[];}
  private function is_local(){ $host=wp_parse_url(home_url(),PHP_URL_HOST);return in_array($host,['localhost','127.0.0.1','::1'],true)||substr((string)$host,-5)==='.test'||substr((string)$host,-6)==='.local';}
  private function paybox_service(){
-  if(function_exists('UAPM\\PayBox\\upb_register_service')){
-   \\UAPM\\PayBox\\upb_register_service('ua-forms','UA Forms',['description'=>'UA Forms Pro — unlimited websites, calculator fields and multi-page forms.','enabled'=>1]);
-   return function_exists('UAPM\\PayBox\\upb_get_service')?\\UAPM\\PayBox\\upb_get_service('ua-forms'):null;
+  if(function_exists('UAPM\PayBox\upb_register_service')){
+   \UAPM\PayBox\upb_register_service('ua-forms','UA Forms',['description'=>'UA Forms Pro — unlimited websites, calculator fields and multi-page forms.','enabled'=>1]);
+   return function_exists('UAPM\PayBox\upb_get_service')?\UAPM\PayBox\upb_get_service('ua-forms'):null;
   }
   return null;
  }
- private function paybox_service_id(){return function_exists('UAPM\\PayBox\\upb_service_id')?(int)\\UAPM\\PayBox\\upb_service_id('ua-forms'):0;}
+ private function paybox_service_id(){return function_exists('UAPM\PayBox\upb_service_id')?(int)\UAPM\PayBox\upb_service_id('ua-forms'):0;}
  private function is_pro(){
   $sid=$this->paybox_service_id();
-  return $sid>0&&function_exists('UAPM\\PayBox\\upb_check_user_premium')&&\\UAPM\\PayBox\\upb_check_user_premium(get_current_user_id(),$sid);
+  return $sid>0&&function_exists('UAPM\PayBox\upb_check_user_premium')&&\UAPM\PayBox\upb_check_user_premium(get_current_user_id(),$sid);
  }
  private function allowed_install(){
   if($this->is_local()||$this->is_pro())return true;
@@ -169,8 +169,8 @@ final class UA_Forms {
  }
  private function get_price(){
   $service=$this->paybox_service();
-  if(!$service||!class_exists('UAPM\\PayBox\\UPB_Freemius'))return false;
-  $price=\\UAPM\\PayBox\\UPB_Freemius::service_pricing($service);
+  if(!$service||!class_exists('UAPM\PayBox\UPB_Freemius'))return false;
+  $price=\UAPM\PayBox\UPB_Freemius::service_pricing($service);
   return !empty($price['usd_price'])?$price:false;
  }
  private function format_price($p){
@@ -180,7 +180,7 @@ final class UA_Forms {
  }
  private function upgrade_url(){
   $service=$this->paybox_service();
-  if($service&&class_exists('UAPM\\PayBox\\UPB_Freemius'))return \\UAPM\\PayBox\\UPB_Freemius::checkout_url($service);
+  if($service&&class_exists('UAPM\PayBox\UPB_Freemius'))return \UAPM\PayBox\UPB_Freemius::checkout_url($service);
   return 'https://uaserver.pp.ua/';
  }
  public function uapm_access_changed($project_id,$target,$type,$active,$payment_id){$s=$this->settings_data();if((int)$s['uapm_project_id']!==(int)$project_id)return;$host=strtolower((string)wp_parse_url(home_url(),PHP_URL_HOST));$target=strtolower((string)$target);if($type==='domain'&&$target===$host)update_option('uaf_pro_active',(bool)$active,false);}
