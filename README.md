@@ -19,7 +19,7 @@
 - Pro multi-page navigation and formula-based calculator fields with server-side formula evaluation.
 - AJAX submission and email notification through WordPress `wp_mail()`.
 - Private submissions archive in WordPress admin.
-- Honeypot, minimum completion time, per-IP rate limit, server-side validation and upload restrictions.
+- Honeypot, signed arithmetic CAPTCHA, submission nonce, minimum completion time, per-IP rate limit, server-side validation and upload restrictions.
 - Freemius pricing retrieval through the existing UA Project Manager Pay Box bridge; no Freemius SDK is bundled.
 - USD→UAH display conversion using the National Bank of Ukraine public exchange-rate endpoint.
 - UA Project Manager integration catalog entry and Pro-access hook.
@@ -37,7 +37,7 @@ No extra form plugin or paid email API is required. Delivery is performed with W
 UA Forms is registered in the UA Project Manager integration catalog and auto-registers its Pay Box service with slug `ua-forms`. When both plugins are active on the same WordPress installation, UA Forms uses the Pay Box public helpers to retrieve the hosted checkout URL, cached Freemius pricing and current user's Pro status. The Pay Box webhook endpoint verifies the `x-signature` HMAC using the product secret configured centrally in Pay Box.
 
 ## Important implementation status
-The source now includes working client-side multi-page navigation, formula evaluation in the browser and server-side formula recalculation, a Gutenberg block, a classic widget and a Media Library image content field. These features still require end-to-end testing in a real WordPress installation. The one-production-site Free limit still needs a central activation endpoint shared by separate WordPress installations. Full Ukrainian/English translation coverage and an explicit CAPTCHA provider are not yet complete. Freemius checkout and webhook-to-Pro activation must be tested with the real product credentials before a production release.
+The source now includes working client-side multi-page navigation, formula evaluation in the browser and server-side formula recalculation, a Gutenberg block, a classic widget and a Media Library image content field. These features still require end-to-end testing in a real WordPress installation. The one-production-site Free limit still needs a central activation endpoint shared by separate WordPress installations. Full Ukrainian/English translation coverage is not yet complete. The plugin includes a self-hosted arithmetic CAPTCHA; no third-party CAPTCHA service is required. Freemius checkout and webhook-to-Pro activation must be tested with the real product credentials before a production release.
 
 ## Security
 The plugin sanitizes submitted values, validates required/email fields, limits uploads, uses an invisible honeypot, checks minimum completion time and rate-limits repeated submissions. Use HTTPS and keep WordPress, PHP and hosting security controls updated.
