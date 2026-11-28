@@ -1,6 +1,7 @@
 name: Validate and package UA Forms
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
   pull_request:
@@ -21,6 +22,11 @@ jobs:
           coverage: none
       - name: PHP syntax check
         run: find . -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: JavaScript syntax check
+        run: |
+          node --check assets/admin.js
+          node --check assets/front.js
+          node --check assets/block.js
 
   package:
     if: github.event_name == 'push'
