@@ -59,7 +59,7 @@ final class UA_Forms {
   wp_register_script('uaf-front',UAF_URL.'assets/front.js',[],UAF_VERSION,true);
   wp_localize_script('uaf-front','UAFFront',['ajax'=>admin_url('admin-ajax.php')]);
  }
- private function settings_data(){ $s=get_option(self::OPT,[]);return wp_parse_args(is_array($s)?$s:[],['email'=>get_option('admin_email'),'freemius_product_id'=>'','freemius_plan_id'=>'','freemius_pricing_id'=>'','freemius_token'=>'','checkout_url'=>'','uapm_url'=>site_url(),'uapm_project_id'=>'','uapm_token'=>'','currency'=>'USD']);}
+ private function settings_data(){ $s=get_option(self::OPT,[]);return wp_parse_args(is_array($s)?$s:[],['email'=>get_option('admin_email')]);}
  private function forms(){return get_posts(['post_type'=>self::FORM,'post_status'=>'publish','numberposts'=>-1]);}
  private function schema($id){$v=get_post_meta($id,'_uaf_schema',true);return is_array($v)?$v:[];}
  private function is_local(){ $host=wp_parse_url(home_url(),PHP_URL_HOST);return in_array($host,['localhost','127.0.0.1','::1'],true)||substr((string)$host,-5)==='.test'||substr((string)$host,-6)==='.local';}
@@ -158,7 +158,7 @@ final class UA_Forms {
  public function settings(){
   if(!current_user_can('manage_options'))return;$s=$this->settings_data();$price=$this->get_price();$pro=$this->is_pro();?>
   <div class="wrap uaf-admin"><h1>UA Forms — Settings</h1><form method="post" action="<?php echo esc_url(admin_url('admin-post.php'));?>"><?php wp_nonce_field('uaf_settings');?><input type="hidden" name="action" value="uaf_settings"><h2>Email delivery</h2><table class="form-table"><tr><th>Notification email</th><td><input class="regular-text" type="email" name="email" value="<?php echo esc_attr($s['email']);?>" required><p class="description">Uses WordPress wp_mail(). No additional form plugin or mail API is required. Actual delivery depends on your hosting mail service.</p></td></tr></table><h2>UA Project Manager / Freemius</h2><div class="notice notice-info inline"><p>Оплата, ціна, Product ID, Plan ID та ключі Freemius налаштовуються централізовано в <b>UA Project Manager → Pay Box → Послуги → UA Forms</b>. SDK та дублювання платіжних налаштувань у цьому плагіні не потрібні. Підписані Freemius webhooks і перевірку Pro-ліцензії виконує Pay Box.</p></div><p><button class="button button-primary">Save settings</button></p></form>
-  <hr><h2>Plan and upgrade</h2><div class="uaf-pro-card"><h3><?php echo $pro?'UA Forms Pro active':'UA Forms Free';?></h3><p>Free: visual form builder, reusable templates, email notifications, contact fields and spam protection. Free license: one production website plus localhost.</p><p>Pro: unlimited websites, calculator fields and multi-page forms.</p><p><b>Price:</b> <?php echo $price?esc_html($this->format_price($price)):'Not synced — configure Freemius API credentials.';?></p><a class="button button-primary" href="<?php echo esc_url($this->upgrade_url());?>" target="_blank" rel="noopener">Upgrade to Pro</a> <a class="button" href="<?php echo esc_url(wp_nonce_url(admin_url('admin-post.php?action=uaf_refresh_price'),'uaf_refresh_price'));?>">Refresh price</a></div></div><?php
+  <hr><h2>Plan and upgrade</h2><div class="uaf-pro-card"><h3><?php echo $pro?'UA Forms Pro active':'UA Forms Free';?></h3><p>Free: visual form builder, reusable templates, email notifications, contact fields and spam protection. Free license: one production website plus localhost.</p><p>Pro: unlimited websites, calculator fields and multi-page forms.</p><p><b>Price:</b> <?php echo $price?esc_html($this->format_price($price)):'Not synced — configure the UA Forms service in UA Project Manager → Pay Box → Services.';?></p><a class="button button-primary" href="<?php echo esc_url($this->upgrade_url());?>" target="_blank" rel="noopener">Upgrade to Pro</a> <a class="button" href="<?php echo esc_url(wp_nonce_url(admin_url('admin-post.php?action=uaf_refresh_price'),'uaf_refresh_price'));?>">Refresh price</a></div></div><?php
  }
  public function save_settings(){
   if(!current_user_can('manage_options'))wp_die('Forbidden');check_admin_referer('uaf_settings');
@@ -181,7 +181,7 @@ final class UA_Forms {
   if($service&&class_exists('UAPM\PayBox\UPB_Freemius'))return \UAPM\PayBox\UPB_Freemius::checkout_url($service);
   return 'https://uaserver.pp.ua/';
  }
- public function uapm_access_changed($project_id,$target,$type,$active,$payment_id){$s=$this->settings_data();if((int)$s['uapm_project_id']!==(int)$project_id)return;$host=strtolower((string)wp_parse_url(home_url(),PHP_URL_HOST));$target=strtolower((string)$target);if($type==='domain'&&$target===$host)update_option('uaf_pro_active',(bool)$active,false);}
+ public function uapm_access_changed($project_id,$target,$type,$active,$payment_id){ /* Pro access is verified by UA Pay Box's signed Freemius license records. */ }
 }
 add_action('plugins_loaded',function(){UA_Forms::instance();});
 register_activation_hook(__FILE__,function(){add_option('uaf_free_site',strtolower((string)wp_parse_url(home_url(),PHP_URL_HOST)),'','no');});
