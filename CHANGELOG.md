@@ -16,6 +16,6 @@
 - Added WordPress rich-text editor initialization for rich text fields.
 - Added Media Library image content blocks with resizable builder handles.
 - Added Gutenberg dynamic block and classic WordPress widget.
-- Added public submission nonce verification and stricter required-upload/image-type checks.
+- Added public submission nonce verification, signed arithmetic CAPTCHA and stricter required-upload/image-type checks.
 - Expanded CI to check PHP and JavaScript syntax before producing a ZIP artifact.
 - Remaining before production: central Free activation across independent sites, complete UA/EN translations, real Freemius checkout/webhook tests and WordPress end-to-end QA.
