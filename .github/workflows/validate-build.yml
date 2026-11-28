@@ -1,0 +1,42 @@
+name: Validate and package UA Forms
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ['7.4', '8.1', '8.3']
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - name: PHP syntax check
+        run: find . -name '*.php' -print0 | xargs -0 -n1 php -l
+
+  package:
+    if: github.event_name == 'push'
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build installable plugin ZIP
+        run: |
+          mkdir -p dist/ua-forms
+          cp ua-forms.php readme.txt README.md CHANGELOG.md dist/ua-forms/
+          cp -R assets dist/ua-forms/
+          cd dist
+          zip -r ua-forms-1.0.0.zip ua-forms
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ua-forms-1.0.0
+          path: dist/ua-forms-1.0.0.zip
+          if-no-files-found: error
