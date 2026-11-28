@@ -21,6 +21,7 @@ function setupWizard(form){
  prev.addEventListener('click',()=>{if(current>0){current--;show();}});
  next.addEventListener('click',()=>{if(valid()&&current<pages.length-1){current++;show();}});
  form.addEventListener('uaf:prepare',()=>pages.forEach(page=>page.querySelectorAll('input,select,textarea').forEach(el=>el.disabled=false)));
+ form.addEventListener('reset',()=>setTimeout(()=>{current=0;show();},0));
  show();
 }
 function setupCalculator(form){
