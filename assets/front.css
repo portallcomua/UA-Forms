@@ -2,3 +2,5 @@
 .uaf-form-page[hidden]{display:none!important}.uaf-page-nav{display:flex;align-items:center;gap:12px;margin-top:12px}.uaf-page-count{flex:1;text-align:center}.uaf-prev,.uaf-next{padding:9px 16px;border:1px solid #2271b1;background:#fff;color:#2271b1;border-radius:4px;cursor:pointer}.uaf-form-page{display:contents}
 
 .uaf-image-block img{display:block;max-width:100%;object-fit:contain;margin:0 auto}
+
+.uaf-captcha{margin-top:14px}.uaf-captcha label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.uaf-captcha input[type=number]{width:90px;max-width:90px}
