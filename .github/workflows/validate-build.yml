@@ -40,7 +40,7 @@ jobs:
           cp ua-forms.php readme.txt README.md CHANGELOG.md dist/ua-forms/
           cp -R assets dist/ua-forms/
           cd dist
-          zip -r ua-forms-1.0.0.zip ua-forms
+          zip -r ua-forms-1.0.1.zip ua-forms
       - uses: actions/upload-artifact@v4
         with:
           name: ua-forms-1.0.0
