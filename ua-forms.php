@@ -23,6 +23,8 @@ final class UA_Forms {
  public static function instance(){return self::$instance?:self::$instance=new self();}
  private function __construct(){
   add_action('init',[$this,'types']);
+  add_action('init',[$this,'register_block']);
+  add_action('widgets_init',[$this,'register_widget']);
   add_action('init',[$this,'register_paybox_service'],30);
   add_action('admin_menu',[$this,'menu']);
   add_action('admin_enqueue_scripts',[$this,'admin_assets']);
@@ -48,6 +50,15 @@ final class UA_Forms {
   add_submenu_page('ua-forms','Submissions','Submissions','manage_options','uaf-submissions',[$this,'submissions']);
   add_submenu_page('ua-forms','Settings','Settings','manage_options','uaf-settings',[$this,'settings']);
  }
+ public function register_block(){
+  if(!function_exists('register_block_type'))return;
+  wp_register_script('uaf-block',UAF_URL.'assets/block.js',['wp-blocks','wp-element','wp-components','wp-i18n'],UAF_VERSION,true);
+  $items=[];foreach($this->forms() as $form)$items[]=['value'=>(int)$form->ID,'label'=>$form->post_title];
+  wp_localize_script('uaf-block','UAFBlock',['forms'=>$items]);
+  register_block_type('ua-forms/form',['editor_script'=>'uaf-block','attributes'=>['formId'=>['type'=>'integer','default'=>0]],'render_callback'=>[$this,'render_block']]);
+ }
+ public function render_block($attributes){$id=absint($attributes['formId']??0);return $id?do_shortcode('[ua_form id="'.$id.'"]'):'';}
+ public function register_widget(){if(class_exists('WP_Widget'))register_widget('UA_Forms_Widget');}
  public function action_links($links){array_unshift($links,'<a href="'.esc_url(admin_url('admin.php?page=ua-forms')).'">Build forms</a>');return $links;}
  public function admin_assets($hook){
   if(strpos($hook,'ua-forms')===false&&strpos($hook,'uaf-')===false)return;
@@ -204,5 +215,15 @@ final class UA_Forms {
  }
  public function uapm_access_changed($project_id,$target,$type,$active,$payment_id){ /* Pro access is verified by UA Pay Box's signed Freemius license records. */ }
 }
+
+if(class_exists('WP_Widget')&&!class_exists('UA_Forms_Widget')){
+ class UA_Forms_Widget extends WP_Widget{
+  public function __construct(){parent::__construct('ua_forms_widget','UA Forms',['description'=>'Display a UA Forms form.']);}
+  public function widget($args,$instance){$id=absint($instance['form_id']??0);if(!$id)return;echo $args['before_widget']??'';echo do_shortcode('[ua_form id="'.$id.'"]');echo $args['after_widget']??'';}
+  public function form($instance){$selected=absint($instance['form_id']??0);$forms=get_posts(['post_type'=>'uaf_form','post_status'=>'publish','numberposts'=>-1]);echo '<p><label for="'.$this->get_field_id('form_id').'">Form</label><select class="widefat" id="'.$this->get_field_id('form_id').'" name="'.$this->get_field_name('form_id').'"><option value="0">Select form</option>';foreach($forms as $form)echo '<option value="'.(int)$form->ID.'" '.selected($selected,$form->ID,false).'>'.esc_html($form->post_title).'</option>';echo '</select></p>';}
+  public function update($new,$old){return ['form_id'=>absint($new['form_id']??0)];}
+ }
+}
+
 add_action('plugins_loaded',function(){UA_Forms::instance();});
 register_activation_hook(__FILE__,function(){add_option('uaf_free_site',strtolower((string)wp_parse_url(home_url(),PHP_URL_HOST)),'','no');});
