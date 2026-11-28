@@ -44,5 +44,10 @@ Configure the UA Forms service in UA Project Manager > Pay Box > Services. Freem
 
 == Changelog ==
 
+= 1.0.1 =
+* Added multi-page navigation and server-side calculator evaluation for Pro.
+* Added Gutenberg block, classic widget and Media Library image content blocks.
+* Added math CAPTCHA, submission nonce and stronger upload validation.
+
 = 1.0.0 =
 * Initial source build.
