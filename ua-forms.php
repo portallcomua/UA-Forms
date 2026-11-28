@@ -146,8 +146,8 @@ final class UA_Forms {
  public function submissions(){if(!current_user_can('manage_options'))return;$items=get_posts(['post_type'=>'uaf_submission','numberposts'=>50,'post_status'=>'private']);echo '<div class="wrap"><h1>Form submissions</h1><table class="widefat striped"><thead><tr><th>Date</th><th>Form</th><th>Details</th></tr></thead><tbody>';foreach($items as $p)echo '<tr><td>'.esc_html($p->post_date).'</td><td>'.esc_html(get_post_meta($p->ID,'_uaf_form_title',true)).'</td><td><pre>'.esc_html(get_post_meta($p->ID,'_uaf_data',true)).'</pre></td></tr>';echo '</tbody></table></div>';}
  public function shortcode($atts){
   $a=shortcode_atts(['id'=>0],$atts);$id=absint($a['id']);$p=get_post($id);if(!$p||$p->post_type!==self::FORM)return '';$schema=$this->schema($id);if(!$schema)return '';
-  wp_enqueue_style('uaf-front');wp_enqueue_script('uaf-front');$cols=min(4,max(1,absint(get_post_meta($id,'_uaf_columns',true)?:1)));
-  ob_start();?><form class="uaf-form" data-form="<?php echo $id;?>" enctype="multipart/form-data"><div class="uaf-form-grid" style="--uaf-cols:<?php echo $cols;?>"><?php foreach($schema as $f)$this->front_field($f);?></div><div class="uaf-honeypot" aria-hidden="true"><label>Company<input name="uaf_company" tabindex="-1" autocomplete="off"></label></div><input type="hidden" name="form_id" value="<?php echo $id;?>"><input type="hidden" name="uaf_started" value="<?php echo time();?>"><button class="uaf-submit" type="submit">Send</button><div class="uaf-feedback" aria-live="polite"></div></form><?php return ob_get_clean();
+  wp_enqueue_style('uaf-front');wp_enqueue_script('uaf-front');if(array_filter($schema,function($f){return isset($f['type'])&&$f['type']==='editor';}))wp_enqueue_editor();$cols=min(4,max(1,absint(get_post_meta($id,'_uaf_columns',true)?:1)));
+  ob_start();?><form class="uaf-form" data-form="<?php echo $id;?>" enctype="multipart/form-data"><div class="uaf-form-grid" style="--uaf-cols:<?php echo $cols;?>"><?php foreach($schema as $f)$this->front_field($f);?></div><div class="uaf-honeypot" aria-hidden="true"><label>Company<input name="uaf_company" tabindex="-1" autocomplete="off"></label></div><input type="hidden" name="form_id" value="<?php echo $id;?>"><input type="hidden" name="uaf_nonce" value="<?php echo esc_attr(wp_create_nonce('uaf_submit'));?>"><input type="hidden" name="uaf_started" value="<?php echo time();?>"><button class="uaf-submit" type="submit">Send</button><div class="uaf-feedback" aria-live="polite"></div></form><?php return ob_get_clean();
  }
  private function front_field($f){
   $t=$f['type'];$k=sanitize_key($f['key']);$n='uaf_fields['.$k.']';$req=!empty($f['required'])?'required':'';$w=(int)$f['width'];$h=(int)$f['height'];
@@ -164,6 +164,7 @@ final class UA_Forms {
   if($f['help'])echo '<small>'.esc_html($f['help']).'</small>';if(in_array($t,['viber','telegram'],true))echo '<a class="uaf-contact-link" data-contact="'.esc_attr($t).'" href="#">Open '.esc_html(ucfirst($t)).'</a>';echo '</div>';
  }
  public function submit(){
+  check_ajax_referer('uaf_submit','uaf_nonce');
   $id=absint($_POST['form_id']??0);$schema=$this->schema($id);if(!$schema)wp_send_json_error(['message'=>'Invalid form.']);
   if(!empty($_POST['uaf_company']))wp_send_json_error(['message'=>'Spam blocked.']);
   $started=absint($_POST['uaf_started']??0);if(!$started||time()-$started<3)wp_send_json_error(['message'=>'Please wait and try again.']);
