@@ -62,6 +62,7 @@ final class UA_Forms {
  public function action_links($links){array_unshift($links,'<a href="'.esc_url(admin_url('admin.php?page=ua-forms')).'">Build forms</a>');return $links;}
  public function admin_assets($hook){
   if(strpos($hook,'ua-forms')===false&&strpos($hook,'uaf-')===false)return;
+  wp_enqueue_media();
   wp_enqueue_style('uaf-admin',UAF_URL.'assets/admin.css',[],UAF_VERSION);
   wp_enqueue_script('uaf-admin',UAF_URL.'assets/admin.js',['jquery','jquery-ui-sortable','jquery-ui-draggable','jquery-ui-droppable','jquery-ui-resizable'],UAF_VERSION,true);
   wp_localize_script('uaf-admin','UAFAdmin',['ajax'=>admin_url('admin-ajax.php'),'nonce'=>wp_create_nonce('uaf_admin'),'isPro'=>$this->is_pro(),'strings'=>['saved'=>'Saved','failed'=>'Could not save']]);
@@ -112,7 +113,7 @@ final class UA_Forms {
   <?php if(!$this->allowed_install()):?><div class="notice notice-warning"><p><b>Free version is already activated on another website.</b> Localhost remains available. <a href="<?php echo esc_url($this->upgrade_url()); ?>">Upgrade to Pro</a></p></div><?php endif;?>
   <div class="uaf-toolbar"><label>Form name <input id="uaf-title" value="<?php echo esc_attr($post?$post->post_title:'New form'); ?>"></label><button class="button button-primary" id="uaf-save">Save form</button><button class="button" id="uaf-save-template">Save as template</button><span id="uaf-status"></span></div>
   <div class="uaf-builder"><aside class="uaf-panel"><h2>Fields</h2><p>Drag fields to the canvas.</p><div id="uaf-palette">
-  <?php foreach(['text'=>'Text','textarea'=>'Text area','editor'=>'Rich text','email'=>'Email','phone'=>'Phone','number'=>'Number','url'=>'Website','radio'=>'Radio','checkbox'=>'Checkbox','select'=>'Dropdown','date'=>'Date','file'=>'File upload','image'=>'Image','viber'=>'Viber','telegram'=>'Telegram','heading'=>'Heading','paragraph'=>'Text block','divider'=>'Divider','calculator'=>'Calculator (Pro)','pagebreak'=>'New page (Pro)'] as $k=>$v):?><button class="uaf-palette-item" data-type="<?php echo esc_attr($k); ?>" type="button"><?php echo esc_html($v); ?><?php if(in_array($k,['calculator','pagebreak'],true))echo ' <em>PRO</em>';?></button><?php endforeach;?>
+  <?php foreach(['text'=>'Text','textarea'=>'Text area','editor'=>'Rich text','email'=>'Email','phone'=>'Phone','number'=>'Number','url'=>'Website','radio'=>'Radio','checkbox'=>'Checkbox','select'=>'Dropdown','date'=>'Date','file'=>'File upload','image'=>'Image upload','image_display'=>'Image block','viber'=>'Viber','telegram'=>'Telegram','heading'=>'Heading','paragraph'=>'Text block','divider'=>'Divider','calculator'=>'Calculator (Pro)','pagebreak'=>'New page (Pro)'] as $k=>$v):?><button class="uaf-palette-item" data-type="<?php echo esc_attr($k); ?>" type="button"><?php echo esc_html($v); ?><?php if(in_array($k,['calculator','pagebreak'],true))echo ' <em>PRO</em>';?></button><?php endforeach;?>
   </div><h3>Saved templates</h3><select id="uaf-template"><option value="">Choose template…</option><?php foreach($templates as $t):?><option value="<?php echo (int)$t->ID;?>"><?php echo esc_html($t->post_title);?></option><?php endforeach;?></select><button class="button" id="uaf-load-template">Load template</button></aside>
   <main class="uaf-panel"><div class="uaf-canvas-head"><b>Form layout</b><label>Columns <select id="uaf-columns"><?php for($i=1;$i<=4;$i++):?><option value="<?php echo $i;?>" <?php selected((int)get_post_meta($id,'_uaf_columns',true)?:2,$i);?>><?php echo $i;?></option><?php endfor;?></select></label></div><div id="uaf-fields" class="uaf-fields"></div></main>
   <aside class="uaf-panel"><h2>Field properties</h2><div id="uaf-properties"><p>Select a field to edit it.</p></div><hr><p><b>Embed</b></p><code id="uaf-shortcode"><?php echo $id?'[ua_form id="'.$id.'"]':'Save the form first';?></code></aside></div>
@@ -120,9 +121,9 @@ final class UA_Forms {
   <script>window.UAFInitial=<?php echo wp_json_encode($schema);?>;window.UAFFormId=<?php echo (int)$id;?>;</script><?php
  }
  private function clean_schema($items){
-  $allowed=['text','textarea','editor','email','phone','number','url','radio','checkbox','select','date','file','image','viber','telegram','heading','paragraph','divider','calculator','pagebreak'];$out=[];
+  $allowed=['text','textarea','editor','email','phone','number','url','radio','checkbox','select','date','file','image','image_display','viber','telegram','heading','paragraph','divider','calculator','pagebreak'];$out=[];
   foreach(array_slice((array)$items,0,100) as $f){if(!is_array($f))continue;$type=sanitize_key($f['type']??'text');if(!in_array($type,$allowed,true))continue;if(in_array($type,['calculator','pagebreak'],true)&&!$this->is_pro())continue;
-   $out[]=['key'=>sanitize_key($f['key']??wp_generate_password(9,false)),'type'=>$type,'label'=>sanitize_text_field($f['label']??ucfirst($type)),'required'=>!empty($f['required']),'placeholder'=>sanitize_text_field($f['placeholder']??''),'help'=>sanitize_text_field($f['help']??''),'width'=>min(100,max(10,absint($f['width']??100))),'height'=>min(800,max(30,absint($f['height']??100))),'options'=>array_map('sanitize_text_field',(array)($f['options']??[])),'default'=>sanitize_text_field($f['default']??''),'min'=>floatval($f['min']??0),'max'=>floatval($f['max']??100000),'step'=>max(0.01,floatval($f['step']??1)),'formula'=>sanitize_text_field($f['formula']??'')];
+   $out[]=['key'=>sanitize_key($f['key']??wp_generate_password(9,false)),'type'=>$type,'label'=>sanitize_text_field($f['label']??ucfirst($type)),'required'=>!empty($f['required']),'placeholder'=>sanitize_text_field($f['placeholder']??''),'help'=>sanitize_text_field($f['help']??''),'width'=>min(100,max(10,absint($f['width']??100))),'height'=>min(800,max(30,absint($f['height']??100))),'options'=>array_map('sanitize_text_field',(array)($f['options']??[])),'default'=>sanitize_text_field($f['default']??''),'min'=>floatval($f['min']??0),'max'=>floatval($f['max']??100000),'step'=>max(0.01,floatval($f['step']??1)),'formula'=>sanitize_text_field($f['formula']??''),'image_url'=>esc_url_raw($f['image_url']??'')];
   }return $out;
  }
  public function save_form(){
@@ -152,6 +153,7 @@ final class UA_Forms {
  private function front_field($f){
   $t=$f['type'];$k=sanitize_key($f['key']);$n='uaf_fields['.$k.']';$req=!empty($f['required'])?'required':'';$w=(int)$f['width'];$h=(int)$f['height'];
   if($t==='pagebreak'){if(!$this->is_pro())return;echo '<div class="uaf-page-break" data-page-break="1"></div>';return;}
+  if($t==='image_display'){if(empty($f['image_url']))return;echo '<div class="uaf-item uaf-image-block" style="--uaf-width:'.$w.'%;--uaf-height:'.$h.'px"><img src="'.esc_url($f['image_url']).'" alt="'.esc_attr($f['label']).'" style="width:100%;height:'.$h.'px;object-fit:contain"></div>';return;}
   if(in_array($t,['heading','paragraph','divider'],true)){echo '<div class="uaf-item uaf-static" style="--uaf-width:'.$w.'%">'.($t==='heading'?'<h3>'.esc_html($f['label']).'</h3>':($t==='paragraph'?'<p>'.esc_html($f['label']).'</p>':'<hr>')).'</div>';return;}
   echo '<div class="uaf-item" style="--uaf-width:'.$w.'%;--uaf-height:'.$h.'px"><label>'.esc_html($f['label']).(!empty($f['required'])?' <span>*</span>':'').'</label>';
   $ph=esc_attr($f['placeholder']);$val=esc_attr($f['default']);
