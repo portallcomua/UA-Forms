@@ -159,9 +159,40 @@ final class UA_Forms {
   elseif(in_array($t,['radio','checkbox'],true)){foreach($f['options'] as $o)echo '<label class="uaf-choice"><input type="'.($t==='radio'?'radio':'checkbox').'" name="'.esc_attr($n).($t==='checkbox'?'[]':'').'" value="'.esc_attr($o).'" '.$req.'> '.esc_html($o).'</label>';}
   elseif($t==='select'){echo '<select name="'.esc_attr($n).'" '.$req.'><option value="">Choose…</option>';foreach($f['options'] as $o)echo '<option value="'.esc_attr($o).'">'.esc_html($o).'</option>';echo '</select>';}
   elseif(in_array($t,['file','image'],true))echo '<input type="file" name="'.esc_attr($n).'" '.($t==='image'?'accept="image/jpeg,image/png,image/webp"':'').' '.$req.'>';
-  elseif($t==='calculator'&&$this->is_pro())echo '<input type="number" name="'.esc_attr($n).'" data-uaf-calculator="'.esc_attr($f['formula']).'" min="'.esc_attr($f['min']).'" max="'.esc_attr($f['max']).'" step="'.esc_attr($f['step']).'" '.$req.'>';
+  elseif($t==='calculator'&&$this->is_pro())echo '<input type="number" name="'.esc_attr($n).'" data-uaf-calculator="'.esc_attr($f['formula']).'" min="'.esc_attr($f['min']).'" max="'.esc_attr($f['max']).'" step="'.esc_attr($f['step']).'" '.$req.' readonly>';
   else{$type=in_array($t,['email','number','date','url'],true)?$t:'text';echo '<input type="'.esc_attr($type).'" name="'.esc_attr($n).'" value="'.$val.'" placeholder="'.$ph.'" '.($t==='phone'||$t==='viber'||$t==='telegram'?'data-uaf-phone="1"':'').' '.$req.'>';}
   if($f['help'])echo '<small>'.esc_html($f['help']).'</small>';if(in_array($t,['viber','telegram'],true))echo '<a class="uaf-contact-link" data-contact="'.esc_attr($t).'" href="#">Open '.esc_html(ucfirst($t)).'</a>';echo '</div>';
+ }
+ private function calculate_formula($formula,$input){
+  $formula=preg_replace_callback('/\\{([a-zA-Z0-9_-]+)\\}/',function($m)use($input){$v=$input[$m[1]]??0;if(is_array($v)||!is_numeric($v))return '0';return (string)(float)$v;},(string)$formula);
+  $expr=preg_replace('/\\s+/','',$formula);
+  if($expr===''||strlen($expr)>500)return false;
+  preg_match_all('/(?:\\d+(?:\\.\\d+)?|\\.\\d+|[()+\\-*\\/])/',$expr,$matches);
+  $tokens=$matches[0];
+  if(implode('',$tokens)!==$expr)return false;
+  $i=0;$parseExpression=null;$parseTerm=null;$parseFactor=null;
+  $parseFactor=function()use(&$parseExpression,&$parseFactor,&$i,$tokens){
+   if(!isset($tokens[$i]))return false;$token=$tokens[$i++];
+   if($token==='('){$value=$parseExpression();if(($tokens[$i]??'')!==')')return false;$i++;return $value;}
+   if($token==='-'){$value=$parseFactor();return $value===false?false:-$value;}
+   if($token==='+')return $parseFactor();
+   return is_numeric($token)?(float)$token:false;
+  };
+  $parseTerm=function()use(&$parseFactor,&$i,$tokens){
+   $value=$parseFactor();if($value===false)return false;
+   while(isset($tokens[$i])&&in_array($tokens[$i],array('*','/'),true)){
+    $op=$tokens[$i++];$next=$parseFactor();if($next===false||($op==='/'&&0.0===(float)$next))return false;
+    $value=$op==='*'?$value*$next:$value/$next;
+   }return $value;
+  };
+  $parseExpression=function()use(&$parseTerm,&$i,$tokens){
+   $value=$parseTerm();if($value===false)return false;
+   while(isset($tokens[$i])&&in_array($tokens[$i],array('+','-'),true)){
+    $op=$tokens[$i++];$next=$parseTerm();if($next===false)return false;$value=$op==='+'?$value+$next:$value-$next;
+   }return $value;
+  };
+  $result=$parseExpression();
+  return $result!==false&&$i===count($tokens)&&is_finite($result)?$result:false;
  }
  public function submit(){
   check_ajax_referer('uaf_submit','uaf_nonce');
