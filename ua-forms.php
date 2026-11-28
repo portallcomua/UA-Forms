@@ -23,6 +23,7 @@ final class UA_Forms {
  public static function instance(){return self::$instance?:self::$instance=new self();}
  private function __construct(){
   add_action('init',[$this,'types']);
+  add_action('init',[$this,'register_paybox_service'],30);
   add_action('admin_menu',[$this,'menu']);
   add_action('admin_enqueue_scripts',[$this,'admin_assets']);
   add_action('wp_enqueue_scripts',[$this,'front_register']);
@@ -63,6 +64,7 @@ final class UA_Forms {
  private function forms(){return get_posts(['post_type'=>self::FORM,'post_status'=>'publish','numberposts'=>-1]);}
  private function schema($id){$v=get_post_meta($id,'_uaf_schema',true);return is_array($v)?$v:[];}
  private function is_local(){ $host=wp_parse_url(home_url(),PHP_URL_HOST);return in_array($host,['localhost','127.0.0.1','::1'],true)||substr((string)$host,-5)==='.test'||substr((string)$host,-6)==='.local';}
+ public function register_paybox_service(){ $this->paybox_service(); }
  private function paybox_service(){
   if(function_exists('UAPM\PayBox\upb_register_service')){
    \UAPM\PayBox\upb_register_service('ua-forms','UA Forms',['description'=>'UA Forms Pro — unlimited websites, calculator fields and multi-page forms.','enabled'=>1]);
