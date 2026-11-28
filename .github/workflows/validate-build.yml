@@ -43,6 +43,6 @@ jobs:
           zip -r ua-forms-1.0.1.zip ua-forms
       - uses: actions/upload-artifact@v4
         with:
-          name: ua-forms-1.0.0
-          path: dist/ua-forms-1.0.0.zip
+          name: ua-forms-1.0.1
+          path: dist/ua-forms-1.0.1.zip
           if-no-files-found: error
