@@ -29,6 +29,7 @@ final class UA_Forms {
   add_shortcode('ua_form',[$this,'shortcode']);
   add_action('wp_ajax_uaf_save',[$this,'save_form']);
   add_action('wp_ajax_uaf_template_save',[$this,'save_template']);
+  add_action('wp_ajax_uaf_template_load',[$this,'load_template']);
   add_action('wp_ajax_uaf_submit',[$this,'submit']); add_action('wp_ajax_nopriv_uaf_submit',[$this,'submit']);
   add_action('admin_post_uaf_settings',[$this,'save_settings']);
   add_action('admin_post_uaf_refresh_price',[$this,'refresh_price']);
@@ -38,6 +39,7 @@ final class UA_Forms {
  public function types(){
   register_post_type(self::FORM,['labels'=>['name'=>'UA Forms','singular_name'=>'Form'],'public'=>false,'show_ui'=>false,'supports'=>['title']]);
   register_post_type(self::TEMPLATE,['labels'=>['name'=>'UA Form Templates','singular_name'=>'Template'],'public'=>false,'show_ui'=>false,'supports'=>['title']]);
+  register_post_type('uaf_submission',['labels'=>['name'=>'UA Form Submissions','singular_name'=>'Submission'],'public'=>false,'show_ui'=>false,'supports'=>['title']]);
  }
  public function menu(){
   add_menu_page('UA Forms','UA Forms','manage_options','ua-forms',[$this,'builder'],'dashicons-feedback',26);
@@ -102,6 +104,11 @@ final class UA_Forms {
   check_ajax_referer('uaf_admin','nonce');if(!current_user_can('manage_options'))wp_send_json_error();
   $title=sanitize_text_field(wp_unslash($_POST['title']??'My template'));$schema=$this->clean_schema(json_decode(wp_unslash($_POST['schema']??'[]'),true));$id=wp_insert_post(['post_type'=>self::TEMPLATE,'post_status'=>'publish','post_title'=>$title],true);
   if(is_wp_error($id))wp_send_json_error();update_post_meta($id,'_uaf_schema',$schema);wp_send_json_success(['id'=>$id]);
+ }
+ public function load_template(){
+  check_ajax_referer('uaf_admin','nonce');if(!current_user_can('manage_options'))wp_send_json_error(['message'=>'Forbidden'],403);
+  $id=absint($_POST['id']??0);$p=get_post($id);if(!$p||$p->post_type!==self::TEMPLATE)wp_send_json_error(['message'=>'Template not found'],404);
+  wp_send_json_success(['schema'=>$this->schema($id)]);
  }
  public function templates(){if(!current_user_can('manage_options'))return;echo '<div class="wrap"><h1>UA Forms templates</h1><p>Save a configured form as a reusable template from the builder. Templates are stored on this website.</p><p><a class="button button-primary" href="'.esc_url(admin_url('admin.php?page=ua-forms')).'">Open builder</a></p><ul>';foreach(get_posts(['post_type'=>self::TEMPLATE,'numberposts'=>-1]) as $t)echo '<li>'.esc_html($t->post_title).'</li>';echo '</ul></div>';}
  public function submissions(){if(!current_user_can('manage_options'))return;$items=get_posts(['post_type'=>'uaf_submission','numberposts'=>50,'post_status'=>'private']);echo '<div class="wrap"><h1>Form submissions</h1><table class="widefat striped"><thead><tr><th>Date</th><th>Form</th><th>Details</th></tr></thead><tbody>';foreach($items as $p)echo '<tr><td>'.esc_html($p->post_date).'</td><td>'.esc_html(get_post_meta($p->ID,'_uaf_form_title',true)).'</td><td><pre>'.esc_html(get_post_meta($p->ID,'_uaf_data',true)).'</pre></td></tr>';echo '</tbody></table></div>';}
