@@ -75,7 +75,15 @@ final class UA_Forms {
  private function paybox_service_id(){return function_exists('UAPM\PayBox\upb_service_id')?(int)\UAPM\PayBox\upb_service_id('ua-forms'):0;}
  private function is_pro(){
   $sid=$this->paybox_service_id();
-  return $sid>0&&function_exists('UAPM\PayBox\upb_check_user_premium')&&\UAPM\PayBox\upb_check_user_premium(get_current_user_id(),$sid);
+  if(!$sid||!function_exists('UAPM\\PayBox\\upb_check_user_premium'))return false;
+  $current=get_current_user_id();
+  if($current&&user_can($current,'manage_options')){
+   $active=(bool)\\UAPM\\PayBox\\upb_check_user_premium($current,$sid);
+   if($active)update_option('uaf_pro_user_id',$current,false);
+   elseif((int)get_option('uaf_pro_user_id',0)===$current)delete_option('uaf_pro_user_id');
+  }
+  $owner=absint(get_option('uaf_pro_user_id',0));
+  return $owner>0&&(bool)\\UAPM\\PayBox\\upb_check_user_premium($owner,$sid);
  }
  private function allowed_install(){
   if($this->is_local()||$this->is_pro())return true;
