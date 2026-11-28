@@ -63,7 +63,18 @@ final class UA_Forms {
  private function forms(){return get_posts(['post_type'=>self::FORM,'post_status'=>'publish','numberposts'=>-1]);}
  private function schema($id){$v=get_post_meta($id,'_uaf_schema',true);return is_array($v)?$v:[];}
  private function is_local(){ $host=wp_parse_url(home_url(),PHP_URL_HOST);return in_array($host,['localhost','127.0.0.1','::1'],true)||substr((string)$host,-5)==='.test'||substr((string)$host,-6)==='.local';}
- private function is_pro(){return (bool)get_option('uaf_pro_active',false);}
+ private function paybox_service(){
+  if(function_exists('UAPM\\PayBox\\upb_register_service')){
+   \\UAPM\\PayBox\\upb_register_service('ua-forms','UA Forms',['description'=>'UA Forms Pro — unlimited websites, calculator fields and multi-page forms.','enabled'=>1]);
+   return function_exists('UAPM\\PayBox\\upb_get_service')?\\UAPM\\PayBox\\upb_get_service('ua-forms'):null;
+  }
+  return null;
+ }
+ private function paybox_service_id(){return function_exists('UAPM\\PayBox\\upb_service_id')?(int)\\UAPM\\PayBox\\upb_service_id('ua-forms'):0;}
+ private function is_pro(){
+  $sid=$this->paybox_service_id();
+  return $sid>0&&function_exists('UAPM\\PayBox\\upb_check_user_premium')&&\\UAPM\\PayBox\\upb_check_user_premium(get_current_user_id(),$sid);
+ }
  private function allowed_install(){
   if($this->is_local()||$this->is_pro())return true;
   $saved=get_option('uaf_free_site','');
@@ -157,20 +168,21 @@ final class UA_Forms {
   $s['email']=sanitize_email(wp_unslash($_POST['email']??get_option('admin_email')));update_option(self::OPT,$s,false);delete_transient('uaf_freemius_price');wp_safe_redirect(admin_url('admin.php?page=uaf-settings&updated=1'));exit;
  }
  private function get_price(){
-  $cached=get_transient('uaf_freemius_price');if(is_array($cached))return $cached;$s=$this->settings_data();if(!$s['freemius_product_id']||!$s['freemius_plan_id']||!$s['freemius_token'])return false;
-  $url='https://api.freemius.com/v1/products/'.rawurlencode($s['freemius_product_id']).'/plans/'.rawurlencode($s['freemius_plan_id']).'/pricing.json';
-  if($s['freemius_pricing_id'])$url='https://api.freemius.com/v1/products/'.rawurlencode($s['freemius_product_id']).'/plans/'.rawurlencode($s['freemius_plan_id']).'/pricing/'.rawurlencode($s['freemius_pricing_id']).'.json';
-  $r=wp_remote_get($url,['timeout'=>15,'headers'=>['Accept'=>'application/json','Authorization'=>'Bearer '.$s['freemius_token'],'User-Agent'=>'UA-Forms/'.UAF_VERSION]]);
-  if(is_wp_error($r)||wp_remote_retrieve_response_code($r)!==200)return false;$json=json_decode(wp_remote_retrieve_body($r),true);$p=$json['pricing']??($json['pricings'][0]??($json[0]??[]));if(!$p)return false;
-  $amount=null;$cycle='annual';foreach(['annual_price','lifetime_price','monthly_price'] as $k){if(isset($p[$k])&&$p[$k]!==null&&(float)$p[$k]>0){$amount=(float)$p[$k];$cycle=str_replace('_price','',$k);break;}}
-  if(!$amount)return false;$currency=strtoupper($p['currency']??'USD');$result=['amount'=>$amount,'currency'=>$currency,'cycle'=>$cycle,'updated'=>time()];
-  if($currency==='USD'){$fx=$this->usd_uah_rate();if($fx)$result['uah']=round($amount*$fx,2);}
-  set_transient('uaf_freemius_price',$result,6*HOUR_IN_SECONDS);return $result;
+  $service=$this->paybox_service();
+  if(!$service||!class_exists('UAPM\\PayBox\\UPB_Freemius'))return false;
+  $price=\\UAPM\\PayBox\\UPB_Freemius::service_pricing($service);
+  return !empty($price['usd_price'])?$price:false;
  }
- private function usd_uah_rate(){ $cached=get_transient('uaf_usd_uah');if($cached)return (float)$cached;$r=wp_remote_get('https://bank.gov.ua/NBUStatService/v1/statdirectory/exchange?valcode=USD&json',['timeout'=>10]);if(is_wp_error($r)||wp_remote_retrieve_response_code($r)!==200)return 0;$j=json_decode(wp_remote_retrieve_body($r),true);$rate=(float)($j[0]['rate']??0);if($rate>0)set_transient('uaf_usd_uah',$rate,12*HOUR_IN_SECONDS);return $rate;}
- private function format_price($p){$s=number_format_i18n($p['amount'],2).' '.esc_html($p['currency']);if(!empty($p['uah']))$s.=' (≈ '.number_format_i18n($p['uah'],2).' грн)';return $s.($p['cycle']==='annual'?' / year':($p['cycle']==='monthly'?' / month':' one-time'));}
- private function upgrade_url(){ $s=$this->settings_data();if($s['checkout_url'])return $s['checkout_url'];if($s['freemius_product_id']&&$s['freemius_plan_id'])return 'https://checkout.freemius.com/product/'.rawurlencode($s['freemius_product_id']).'/plan/'.rawurlencode($s['freemius_plan_id']).'/';return 'https://uaserver.pp.ua/';}
- public function refresh_price(){if(!current_user_can('manage_options'))wp_die('Forbidden');check_admin_referer('uaf_refresh_price');delete_transient('uaf_freemius_price');$this->get_price();wp_safe_redirect(admin_url('admin.php?page=uaf-settings'));exit;}
+ private function format_price($p){
+  $out='$'.number_format_i18n((float)$p['usd_price'],2);
+  if(!empty($p['uah_price']))$out.=' (≈ '.number_format_i18n((float)$p['uah_price'],0).' грн)';
+  return $out.' / one-time';
+ }
+ private function upgrade_url(){
+  $service=$this->paybox_service();
+  if($service&&class_exists('UAPM\\PayBox\\UPB_Freemius'))return \\UAPM\\PayBox\\UPB_Freemius::checkout_url($service);
+  return 'https://uaserver.pp.ua/';
+ }
  public function uapm_access_changed($project_id,$target,$type,$active,$payment_id){$s=$this->settings_data();if((int)$s['uapm_project_id']!==(int)$project_id)return;$host=strtolower((string)wp_parse_url(home_url(),PHP_URL_HOST));$target=strtolower((string)$target);if($type==='domain'&&$target===$host)update_option('uaf_pro_active',(bool)$active,false);}
 }
 add_action('plugins_loaded',function(){UA_Forms::instance();});
