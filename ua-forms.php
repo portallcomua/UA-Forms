@@ -53,7 +53,7 @@ final class UA_Forms {
   if(strpos($hook,'ua-forms')===false&&strpos($hook,'uaf-')===false)return;
   wp_enqueue_style('uaf-admin',UAF_URL.'assets/admin.css',[],UAF_VERSION);
   wp_enqueue_script('uaf-admin',UAF_URL.'assets/admin.js',['jquery','jquery-ui-sortable','jquery-ui-draggable','jquery-ui-droppable','jquery-ui-resizable'],UAF_VERSION,true);
-  wp_localize_script('uaf-admin','UAFAdmin',['ajax'=>admin_url('admin-ajax.php'),'nonce'=>wp_create_nonce('uaf_admin'),'strings'=>['saved'=>'Saved','failed'=>'Could not save']]);
+  wp_localize_script('uaf-admin','UAFAdmin',['ajax'=>admin_url('admin-ajax.php'),'nonce'=>wp_create_nonce('uaf_admin'),'isPro'=>$this->is_pro(),'strings'=>['saved'=>'Saved','failed'=>'Could not save']]);
  }
  public function front_register(){
   wp_register_style('uaf-front',UAF_URL.'assets/front.css',[],UAF_VERSION);
@@ -136,7 +136,7 @@ final class UA_Forms {
   if(in_array($t,['heading','paragraph','divider'],true)){echo '<div class="uaf-item uaf-static" style="--uaf-width:'.$w.'%">'.($t==='heading'?'<h3>'.esc_html($f['label']).'</h3>':($t==='paragraph'?'<p>'.esc_html($f['label']).'</p>':'<hr>')).'</div>';return;}
   echo '<div class="uaf-item" style="--uaf-width:'.$w.'%;--uaf-height:'.$h.'px"><label>'.esc_html($f['label']).(!empty($f['required'])?' <span>*</span>':'').'</label>';
   $ph=esc_attr($f['placeholder']);$val=esc_attr($f['default']);
-  if(in_array($t,['textarea','editor'],true))echo '<textarea name="'.esc_attr($n).'" placeholder="'.$ph.'" '.$req.'>'.esc_textarea($f['default']).'</textarea>';
+  if($t==='editor'){wp_editor($f['default'],'uaf_editor_'.$k,['textarea_name'=>$n,'textarea_rows'=>6,'media_buttons'=>false,'teeny'=>true,'quicktags'=>true,'tinymce'=>true]);}elseif($t==='textarea')echo '<textarea name="'.esc_attr($n).'" placeholder="'.$ph.'" '.$req.'>'.esc_textarea($f['default']).'</textarea>';
   elseif(in_array($t,['radio','checkbox'],true)){foreach($f['options'] as $o)echo '<label class="uaf-choice"><input type="'.($t==='radio'?'radio':'checkbox').'" name="'.esc_attr($n).($t==='checkbox'?'[]':'').'" value="'.esc_attr($o).'" '.$req.'> '.esc_html($o).'</label>';}
   elseif($t==='select'){echo '<select name="'.esc_attr($n).'" '.$req.'><option value="">Choose…</option>';foreach($f['options'] as $o)echo '<option value="'.esc_attr($o).'">'.esc_html($o).'</option>';echo '</select>';}
   elseif(in_array($t,['file','image'],true))echo '<input type="file" name="'.esc_attr($n).'" '.($t==='image'?'accept="image/jpeg,image/png,image/webp"':'').' '.$req.'>';
