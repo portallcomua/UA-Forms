@@ -183,6 +183,17 @@ final class UA_Forms {
   if($service&&class_exists('UAPM\PayBox\UPB_Freemius'))return \UAPM\PayBox\UPB_Freemius::checkout_url($service);
   return 'https://uaserver.pp.ua/';
  }
+ public function refresh_price(){
+  if(!current_user_can('manage_options'))wp_die('Forbidden');
+  check_admin_referer('uaf_refresh_price');
+  $sid=$this->paybox_service_id();
+  if($sid&&class_exists('UAPM\PayBox\UPB_Services')){
+   $all=\UAPM\PayBox\UPB_Services::all();
+   if(isset($all[$sid])){unset($all[$sid]['freemius_price_cache']);\UAPM\PayBox\UPB_Services::save($sid,$all[$sid]);}
+  }
+  $this->get_price();
+  wp_safe_redirect(admin_url('admin.php?page=uaf-settings'));exit;
+ }
  public function uapm_access_changed($project_id,$target,$type,$active,$payment_id){ /* Pro access is verified by UA Pay Box's signed Freemius license records. */ }
 }
 add_action('plugins_loaded',function(){UA_Forms::instance();});
