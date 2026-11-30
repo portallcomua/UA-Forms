@@ -104,7 +104,7 @@ final class UA_Forms {
   if(!function_exists('register_block_type'))return;
   wp_register_script('uaf-block',UAF_URL.'assets/block.js',['wp-blocks','wp-element','wp-components','wp-i18n'],UAF_VERSION,true);
   $items=[];foreach($this->forms() as $form)$items[]=['value'=>(int)$form->ID,'label'=>$form->post_title];
-  wp_localize_script('uaf-block','UAFBlock',['forms'=>$items]);
+  wp_localize_script('uaf-block','UAFBlock',['forms'=>$items,'language'=>strpos(strtolower(get_locale()),'uk')===0?'uk':'en']);
   register_block_type('ua-forms/form',['editor_script'=>'uaf-block','attributes'=>['formId'=>['type'=>'integer','default'=>0]],'render_callback'=>[$this,'render_block']]);
  }
  public function render_block($attributes){$id=absint($attributes['formId']??0);return $id?do_shortcode('[ua_form id="'.$id.'"]'):'';}
