@@ -3,7 +3,7 @@ Contributors: uaserver
 Tags: forms, contact-form, form-builder, drag-and-drop
 Requires at least: 6.0
 Requires PHP: 7.4
-Stable tag: 1.0.2
+Stable tag: 1.0.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,11 +27,12 @@ Features:
 * Private submissions archive.
 * Honeypot, minimum completion time, rate limiting, validation and file upload restrictions.
 * UA Project Manager Pay Box integration for Freemius pricing, hosted checkout and Pro license status.
-* Six built-in templates: contact, callback, quote, registration, feedback and event registration.
+* Seven built-in templates: contact, callback, quote, registration, feedback, event registration and email subscription.
+* Email subscription with double opt-in, subscriber status list, unsubscribe links and automatic new-post notifications with the post title, excerpt and permalink.
 * Ukrainian interface when the WordPress site language is Ukrainian; English interface for other site languages.
 * Automatic updates through GitHub Releases, using a stable latest-release ZIP URL.
 
-Email delivery uses the site's WordPress mail transport. Delivery depends on the hosting provider.
+Email delivery uses the site's WordPress mail transport. Delivery depends on the hosting provider. Subscription confirmation and post notification batches also rely on WP-Cron; configure a server cron for reliable scheduled processing on low-traffic sites.
 
 == Installation ==
 
@@ -46,6 +47,12 @@ Email delivery uses the site's WordPress mail transport. Delivery depends on the
 Configure the UA Forms service in UA Project Manager > Pay Box > Services. Freemius product credentials, checkout and signed webhooks are managed centrally by Pay Box.
 
 == Changelog ==
+
+= 1.0.3 =
+* Added email subscription template with confirmation email (double opt-in).
+* Added private subscriber storage and subscriber status screen.
+* Added automatic new-post email notifications with post title, excerpt, permalink and unsubscribe link.
+* Added queued batch sending via WP-Cron.
 
 = 1.0.2 =
 * Added six built-in form templates on activation.
