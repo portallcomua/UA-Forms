@@ -313,7 +313,7 @@ final class UA_Forms {
   $confirm=sanitize_text_field(wp_unslash($_GET['uaf_confirm']??''));$unsubscribe=sanitize_text_field(wp_unslash($_GET['uaf_unsubscribe']??''));$id=absint($_GET['uaf_subscriber']??0);
   if(!$id||(!$confirm&&!$unsubscribe))return;$subscriber=get_post($id);if(!$subscriber||$subscriber->post_type!==self::SUBSCRIBER)return;
   if($confirm){$stored=(string)get_post_meta($id,'_uaf_confirm_hash',true);if($stored&&hash_equals($stored,hash('sha256',$confirm))){update_post_meta($id,'_uaf_sub_status','active');delete_post_meta($id,'_uaf_confirm_hash');update_post_meta($id,'_uaf_confirmed_at',current_time('mysql'));$status='confirmed';}else{$status='invalid';}}
-  else{$stored=(string)get_post_meta($id,'_uaf_unsubscribe_hash',true);if($stored&&hash_equals($stored,hash('sha256',$unsubscribe))){update_post_meta($id,'_uaf_sub_status','unsubscribed');$status='unsubscribed';}else{$status='invalid';}}
+  else{$expected=hash_hmac('sha256','uaf_unsubscribe_'.$id,wp_salt('auth'));if($unsubscribe&&hash_equals($expected,$unsubscribe)){update_post_meta($id,'_uaf_sub_status','unsubscribed');$status='unsubscribed';}else{$status='invalid';}}
   $return_url=wp_validate_redirect((string)get_post_meta($id,'_uaf_return_url',true),home_url('/'));$url=remove_query_arg(['uaf_confirm','uaf_unsubscribe','uaf_subscriber','uaf_subscription'],$return_url);wp_safe_redirect(add_query_arg('uaf_subscription',$status,$url));exit;
  }
  private function subscribe_email($email){
@@ -322,8 +322,8 @@ final class UA_Forms {
   if($id&&get_post_meta($id,'_uaf_sub_status',true)==='active')return true;
   if(!$id){$id=wp_insert_post(['post_type'=>self::SUBSCRIBER,'post_status'=>'private','post_title'=>$email],true);if(is_wp_error($id))return $id;}
   update_post_meta($id,'_uaf_sub_email',$email);update_post_meta($id,'_uaf_sub_status','pending');$return_url=wp_get_referer();if($return_url)update_post_meta($id,'_uaf_return_url',wp_validate_redirect($return_url,home_url('/')));
-  $confirm=wp_generate_password(48,false,false);$unsubscribe=wp_generate_password(48,false,false);
-  update_post_meta($id,'_uaf_confirm_hash',hash('sha256',$confirm));update_post_meta($id,'_uaf_unsubscribe_hash',hash('sha256',$unsubscribe));
+  $confirm=wp_generate_password(48,false,false);
+  update_post_meta($id,'_uaf_confirm_hash',hash('sha256',$confirm));
   $confirm_url=add_query_arg(['uaf_confirm'=>$confirm,'uaf_subscriber'=>$id],home_url('/'));
   $body=$this->message('Please confirm your subscription by opening this link:','Підтвердіть підписку, перейшовши за посиланням:')."\n".$confirm_url."\n\n".$this->message('If you did not request this, ignore this email.','Якщо ви не залишали запит, просто проігноруйте цей лист.');
   if(!wp_mail($email,$this->message('Confirm your subscription','Підтвердіть підписку'),$body,['Content-Type: text/plain; charset=UTF-8']))return new WP_Error('mail_failed',$this->message('The confirmation email could not be sent. Please try again later.','Не вдалося надіслати лист підтвердження. Спробуйте пізніше.'));
@@ -339,10 +339,10 @@ final class UA_Forms {
   if(!$post||$post->post_status!=='publish'){array_shift($queue);update_option('uaf_subscription_queue',$queue,false);delete_option('uaf_subscription_offset');if($queue)wp_schedule_single_event(time()+10,'uaf_send_digest');return;}
   $offset=(int)get_option('uaf_subscription_offset',0);$subscribers=get_posts(['post_type'=>self::SUBSCRIBER,'post_status'=>'private','numberposts'=>50,'offset'=>$offset,'orderby'=>'ID','order'=>'ASC','meta_key'=>'_uaf_sub_status','meta_value'=>'active']);
   if(!$subscribers){array_shift($queue);update_option('uaf_subscription_queue',$queue,false);delete_option('uaf_subscription_offset');if($queue)wp_schedule_single_event(time()+10,'uaf_send_digest');return;}
-  $title=get_the_title($post);$excerpt=has_excerpt($post)?$post->post_excerpt:wp_trim_words(wp_strip_all_tags(strip_shortcodes($post->post_content)),45,'…');
+  $title=get_the_title($post);$excerpt=wp_trim_words(wp_strip_all_tags(strip_shortcodes($post->post_excerpt?:$post->post_content)),45,'…');
   $body=$title."\n\n".$excerpt."\n\n".$this->message('Read more:','Читати далі:')."\n".get_permalink($post);
   foreach($subscribers as $subscriber){if((int)get_post_meta($subscriber->ID,'_uaf_last_sent_post',true)===$post_id)continue;$email=sanitize_email(get_post_meta($subscriber->ID,'_uaf_sub_email',true));if(!is_email($email))continue;
-   $token=wp_generate_password(48,false,false);update_post_meta($subscriber->ID,'_uaf_unsubscribe_hash',hash('sha256',$token));$url=add_query_arg(['uaf_unsubscribe'=>$token,'uaf_subscriber'=>$subscriber->ID],home_url('/'));
+   $token=hash_hmac('sha256','uaf_unsubscribe_'.$subscriber->ID,wp_salt('auth'));$url=add_query_arg(['uaf_unsubscribe'=>$token,'uaf_subscriber'=>$subscriber->ID],home_url('/'));
    $mail_body=$body."\n\n".$this->message('Unsubscribe:','Відписатися:')."\n".$url;
    if(wp_mail($email,$title,$mail_body,['Content-Type: text/plain; charset=UTF-8']))update_post_meta($subscriber->ID,'_uaf_last_sent_post',$post_id);
   }
