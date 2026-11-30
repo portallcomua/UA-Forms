@@ -95,10 +95,11 @@ final class UA_Forms {
   update_option('uaf_default_templates_seeded_v1',1,false);
  }
  public function menu(){
+  $uk=strpos(strtolower(get_locale()),'uk')===0;
   add_menu_page('UA Forms','UA Forms','manage_options','ua-forms',[$this,'builder'],'dashicons-feedback',26);
-  add_submenu_page('ua-forms','Templates','Templates','manage_options','uaf-templates',[$this,'templates']);
-  add_submenu_page('ua-forms','Submissions','Submissions','manage_options','uaf-submissions',[$this,'submissions']);
-  add_submenu_page('ua-forms','Settings','Settings','manage_options','uaf-settings',[$this,'settings']);
+  add_submenu_page('ua-forms',$uk?'Шаблони':'Templates',$uk?'Шаблони':'Templates','manage_options','uaf-templates',[$this,'templates']);
+  add_submenu_page('ua-forms',$uk?'Заявки':'Submissions',$uk?'Заявки':'Submissions','manage_options','uaf-submissions',[$this,'submissions']);
+  add_submenu_page('ua-forms',$uk?'Налаштування':'Settings',$uk?'Налаштування':'Settings','manage_options','uaf-settings',[$this,'settings']);
  }
  public function register_block(){
   if(!function_exists('register_block_type'))return;
@@ -109,7 +110,7 @@ final class UA_Forms {
  }
  public function render_block($attributes){$id=absint($attributes['formId']??0);return $id?do_shortcode('[ua_form id="'.$id.'"]'):'';}
  public function register_widget(){if(class_exists('WP_Widget'))register_widget('UA_Forms_Widget');}
- public function action_links($links){array_unshift($links,'<a href="'.esc_url(admin_url('admin.php?page=ua-forms')).'">Build forms</a>');return $links;}
+ public function action_links($links){$label=strpos(strtolower(get_locale()),'uk')===0?'Створити форми':'Build forms';array_unshift($links,'<a href="'.esc_url(admin_url('admin.php?page=ua-forms')).'">'.esc_html($label).'</a>');return $links;}
  public function admin_assets($hook){
   if(strpos($hook,'ua-forms')===false&&strpos($hook,'uaf-')===false)return;
   wp_enqueue_media();
@@ -166,7 +167,7 @@ final class UA_Forms {
    'File exceeds 5 MB or upload failed.'=>'Файл перевищує 5 МБ або сталася помилка завантаження.',
    'File type not allowed.'=>'Цей тип файлу заборонено.','Only JPG, PNG and WebP images are allowed.'=>'Дозволені лише зображення JPG, PNG та WebP.',
    'Required file: '=>'Потрібно додати файл: ','File upload failed.'=>'Не вдалося завантажити файл.',
-   'Pro access required.'=>'Потрібен доступ PRO.'
+   'Pro access required.'=>'Потрібен доступ PRO.','Build forms'=>'Створити форми','Form'=>'Форма','Select form'=>'Оберіть форму','Select a form'=>'Оберіть форму','Answer to security question'=>'Відповідь на запитання безпеки','Field key:'=>'Ключ поля:','Use {field_key} in formulas, for example {f_price}*{f_quantity}.'=>'Використовуйте {field_key} у формулах, наприклад {f_price}*{f_quantity}.','Choose from Media Library'=>'Вибрати з медіатеки','Image'=>'Зображення','Formula'=>'Формула','Minimum'=>'Мінімум','Maximum'=>'Максимум','Step'=>'Крок','Save settings'=>'Зберегти налаштування','one-time'=>'одноразово'
   ];
   return strtr($html,$map);
  }
