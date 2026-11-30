@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.2 — localization, templates and updates
+- Added six built-in templates: contact, callback, quote, registration, feedback and event registration.
+- Added Ukrainian/English language selection based on the WordPress site locale across the main builder, public forms, common settings screens, widget and Gutenberg block.
+- Added GitHub Releases updater using a static manifest and stable latest-release ZIP URL, avoiding GitHub API rate limits on customer sites.
+- Added release workflow for version tags and CI checks for PHP/JavaScript syntax and update manifest.
+
+
 ## 1.0.0 — initial source build
 - Added WordPress plugin core and admin form builder.
 - Added reusable template save/load.
