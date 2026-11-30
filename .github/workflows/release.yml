@@ -1,0 +1,67 @@
+name: Build and publish UA Forms release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout tagged source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Read and verify version
+        id: version
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          FILE_VERSION="$(grep -m1 '^ *Version:' ua-forms.php | sed 's/.*Version: *//; s/[[:space:]]*\*\///')"
+          if [ "$TAG" != "$FILE_VERSION" ]; then
+            echo "Tag $TAG does not match plugin header $FILE_VERSION"
+            exit 1
+          fi
+          echo "version=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: PHP syntax check
+        run: |
+          php -l ua-forms.php
+          find includes -name '*.php' -print0 | xargs -0 -r -n1 php -l
+
+      - name: Build installable ZIP
+        run: |
+          mkdir -p package/ua-forms
+          cp ua-forms.php readme.txt package/ua-forms/
+          cp -R assets includes package/ua-forms/
+          if [ -d languages ]; then cp -R languages package/ua-forms/; fi
+          cd package
+          zip -qr ../ua-forms.zip ua-forms
+          cd ..
+          unzip -l ua-forms.zip
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: UA Forms ${{ steps.version.outputs.version }}
+          generate_release_notes: true
+          files: ua-forms.zip
+
+      - name: Update stable update manifest on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git fetch origin main
+          git checkout -B main origin/main
+          node -e "const fs=require('fs');const p='update.json';const d=JSON.parse(fs.readFileSync(p,'utf8'));d.version=process.env.RELEASE_VERSION;d.package='https://github.com/portallcomua/UA-Forms/releases/latest/download/ua-forms.zip';d.requires='6.0';d.requires_php='7.4';d.tested='6.8';d.changelog='See the release notes for this version.';fs.writeFileSync(p,JSON.stringify(d,null,2)+'\\n');"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add update.json
+          git commit -m "Update plugin update manifest to ${RELEASE_VERSION}" || exit 0
+          git push origin main
