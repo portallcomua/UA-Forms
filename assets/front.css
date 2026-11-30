@@ -6,4 +6,3 @@
 .uaf-captcha{margin-top:14px}.uaf-captcha label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.uaf-captcha input[type=number]{width:90px;max-width:90px}
 
 .uaf-subscription-notice{padding:12px 14px;border:1px solid #b7d7c5;border-radius:5px;margin:0 0 14px;background:#f3fbf6}
-.uaf-form:has(input[type=email][autocomplete=email]) .uaf-submit{min-width:130px}
