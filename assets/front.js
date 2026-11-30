@@ -1,4 +1,5 @@
 (function(){'use strict';
+const uk=window.UAFFront&&UAFFront.language==='uk',t=(en,ua)=>uk?ua:en;
 function parseMath(source){
  const tokens=String(source||'').match(/\s*(?:\d+(?:\.\d+)?|[()+\-*/])\s*/g)||[];
  const compact=tokens.join('').replace(/\s/g,'');
@@ -14,9 +15,9 @@ function setupWizard(form){
  const pages=[document.createElement('div')];pages[0].className='uaf-form-page';
  Array.from(grid.children).forEach(node=>{if(node.matches('[data-page-break]')){const page=document.createElement('div');page.className='uaf-form-page';pages.push(page);}else pages[pages.length-1].appendChild(node);});
  grid.replaceChildren(...pages);
- const nav=document.createElement('div');nav.className='uaf-page-nav';nav.innerHTML='<button type="button" class="uaf-prev">Back</button><span class="uaf-page-count"></span><button type="button" class="uaf-next">Next</button>';grid.after(nav);
+ const nav=document.createElement('div');nav.className='uaf-page-nav';nav.innerHTML='<button type="button" class="uaf-prev">'+t('Back','Назад')+'</button><span class="uaf-page-count"></span><button type="button" class="uaf-next">'+t('Next','Далі')+'</button>';grid.after(nav);
  let current=0;const prev=nav.querySelector('.uaf-prev'),next=nav.querySelector('.uaf-next'),count=nav.querySelector('.uaf-page-count');
- function show(){pages.forEach((page,index)=>{page.hidden=index!==current;page.querySelectorAll('input,select,textarea,button').forEach(el=>{el.disabled=index!==current;});});prev.hidden=current===0;next.hidden=current===pages.length-1;count.textContent='Page '+(current+1)+' of '+pages.length;}
+ function show(){pages.forEach((page,index)=>{page.hidden=index!==current;page.querySelectorAll('input,select,textarea,button').forEach(el=>{el.disabled=index!==current;});});prev.hidden=current===0;next.hidden=current===pages.length-1;count.textContent=t('Page ','Сторінка ')+(current+1)+t(' of ',' з ')+pages.length;}
  function valid(){const controls=pages[current].querySelectorAll('input,select,textarea');for(const el of controls){if(!el.disabled&&!el.checkValidity()){el.reportValidity();return false;}}return true;}
  prev.addEventListener('click',()=>{if(current>0){current--;show();}});
  next.addEventListener('click',()=>{if(valid()&&current<pages.length-1){current++;show();}});
@@ -38,8 +39,8 @@ document.addEventListener('submit',function(e){
  const f=e.target.closest('.uaf-form');if(!f)return;e.preventDefault();
  f.dispatchEvent(new Event('uaf:prepare'));
  if(window.tinyMCE&&typeof tinyMCE.triggerSave==='function')tinyMCE.triggerSave();
- const b=f.querySelector('.uaf-submit'),m=f.querySelector('.uaf-feedback');b.disabled=true;m.textContent='Sending…';const d=new FormData(f);d.append('action','uaf_submit');
- fetch(UAFFront.ajax,{method:'POST',credentials:'same-origin',body:d}).then(r=>r.json()).then(r=>{m.textContent=r.success?(r.data.message||'Sent'):(r.data&&r.data.message||'Could not send');if(r.success)f.reset()}).catch(()=>m.textContent='Connection error').finally(()=>b.disabled=false);
+ const b=f.querySelector('.uaf-submit'),m=f.querySelector('.uaf-feedback');b.disabled=true;m.textContent=t('Sending…','Надсилання…');const d=new FormData(f);d.append('action','uaf_submit');
+ fetch(UAFFront.ajax,{method:'POST',credentials:'same-origin',body:d}).then(r=>r.json()).then(r=>{m.textContent=r.success?(r.data.message||t('Sent','Надіслано')):(r.data&&r.data.message||t('Could not send','Не вдалося надіслати'));if(r.success)f.reset()}).catch(()=>m.textContent=t('Connection error','Помилка з’єднання')).finally(()=>b.disabled=false);
 });
 document.addEventListener('input',function(e){if(!e.target.matches('[data-uaf-phone]'))return;let v=e.target.value.replace(/[^\d+]/g,'');if(v.startsWith('0'))v='+38'+v;if(v&&!v.startsWith('+'))v='+'+v;e.target.value=v;});
 document.addEventListener('click',function(e){const a=e.target.closest('[data-contact]');if(!a)return;e.preventDefault();const box=a.closest('.uaf-item'),input=box&&box.querySelector('input');if(!input||!input.value)return;const num=input.value.replace(/[^\d+]/g,'');a.href=a.dataset.contact==='viber'?'viber://chat?number='+encodeURIComponent(num):'https://t.me/'+encodeURIComponent(num.replace(/^\+/,''));window.open(a.href,'_blank','noopener');});
