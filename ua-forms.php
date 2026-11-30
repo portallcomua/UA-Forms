@@ -115,12 +115,60 @@ final class UA_Forms {
   wp_enqueue_media();
   wp_enqueue_style('uaf-admin',UAF_URL.'assets/admin.css',[],UAF_VERSION);
   wp_enqueue_script('uaf-admin',UAF_URL.'assets/admin.js',['jquery','jquery-ui-sortable','jquery-ui-draggable','jquery-ui-droppable','jquery-ui-resizable'],UAF_VERSION,true);
-  wp_localize_script('uaf-admin','UAFAdmin',['ajax'=>admin_url('admin-ajax.php'),'nonce'=>wp_create_nonce('uaf_admin'),'isPro'=>$this->is_pro(),'strings'=>['saved'=>'Saved','failed'=>'Could not save']]);
+  wp_localize_script('uaf-admin','UAFAdmin',['ajax'=>admin_url('admin-ajax.php'),'nonce'=>wp_create_nonce('uaf_admin'),'isPro'=>$this->is_pro(),'language'=>strpos(strtolower(get_locale()),'uk')===0?'uk':'en','strings'=>['saved'=>'Saved','failed'=>'Could not save']]);
  }
  public function front_register(){
   wp_register_style('uaf-front',UAF_URL.'assets/front.css',[],UAF_VERSION);
   wp_register_script('uaf-front',UAF_URL.'assets/front.js',[],UAF_VERSION,true);
-  wp_localize_script('uaf-front','UAFFront',['ajax'=>admin_url('admin-ajax.php')]);
+  wp_localize_script('uaf-front','UAFFront',['ajax'=>admin_url('admin-ajax.php'),'language'=>strpos(strtolower(get_locale()),'uk')===0?'uk':'en']);
+ }
+
+ private function translate_output($html){
+  if(strpos(strtolower(get_locale()),'uk')!==0)return $html;
+  $map=[
+   'Free activation hostname does not match this installation.'=>'Адреса Free-активації не відповідає цій інсталяції.',
+   'This local check does not centrally register separate WordPress installations.'=>'Ця локальна перевірка не реєструє окремі інсталяції WordPress у центральній системі.',
+   'Upgrade to Pro'=>'Перейти на PRO',
+   'Form name'=>'Назва форми','New form'=>'Нова форма','Save form'=>'Зберегти форму','Save as template'=>'Зберегти як шаблон',
+   'Fields'=>'Поля','Drag fields to the canvas.'=>'Перетягніть поля на робочу область.','Text area'=>'Багаторядковий текст',
+   'Rich text'=>'Форматований текст','Website'=>'Вебсайт','Radio'=>'Перемикачі','Dropdown'=>'Випадаючий список',
+   'File upload'=>'Завантаження файлу','Image upload'=>'Завантаження зображення','Image block'=>'Блок зображення',
+   'Text block'=>'Текстовий блок','Calculator (Pro)'=>'Калькулятор (PRO)','New page (Pro)'=>'Нова сторінка (PRO)',
+   'Saved templates'=>'Збережені шаблони','Choose template…'=>'Оберіть шаблон…','Load template'=>'Завантажити шаблон',
+   'Field properties'=>'Властивості поля','Select a field to edit it.'=>'Оберіть поле для редагування.',
+   'Form layout'=>'Макет форми','Columns'=>'Колонки','Embed'=>'Вставлення','Save the form first'=>'Спочатку збережіть форму',
+   'Forms'=>'Форми','Name'=>'Назва','Shortcode'=>'Шорткод','Edit'=>'Редагувати','Delete'=>'Видалити',
+   'Delete this form?'=>'Видалити цю форму?','Templates'=>'Шаблони','Submissions'=>'Заявки','Settings'=>'Налаштування',
+   'UA Forms templates'=>'Шаблони UA Forms','Save a configured form as a reusable template from the builder. Templates are stored on this website.'=>'Збережіть налаштовану форму як шаблон у конструкторі. Шаблони зберігаються на цьому сайті.',
+   'Open builder'=>'Відкрити конструктор','Form submissions'=>'Отримані заявки','Date'=>'Дата','Details'=>'Деталі',
+   'UA Forms — Settings'=>'UA Forms — Налаштування','Email delivery'=>'Надсилання email','Notification email'=>'Email для сповіщень',
+   'Uses WordPress wp_mail(). No additional form plugin or mail API is required. Actual delivery depends on your hosting mail service.'=>'Використовується WordPress wp_mail(). Доставка листів залежить від поштового сервісу вашого хостингу.',
+   'UA Project Manager / Freemius'=>'UA Project Manager / Freemius',
+   'Оплата, ціна, Product ID, Plan ID та ключі Freemius налаштовуються централізовано в'=>'Оплата, ціна, Product ID, Plan ID та ключі Freemius налаштовуються централізовано в',
+   'Save settings'=>'Зберегти налаштування','Plan and upgrade'=>'Тариф і оновлення','UA Forms Pro active'=>'UA Forms PRO активовано',
+   'UA Forms Free'=>'UA Forms Free','Price:'=>'Ціна:','Not synced — configure the UA Forms service in UA Project Manager → Pay Box → Services.'=>'Не синхронізовано — налаштуйте UA Forms у UA Project Manager → Pay Box → Послуги.',
+   'Refresh price'=>'Оновити ціну','Upgrade to Pro'=>'Перейти на PRO',
+   'Security check:'=>'Перевірка безпеки:','Company'=>'Компанія','Send'=>'Надіслати','Choose…'=>'Оберіть…',
+   'Open Viber'=>'Відкрити Viber','Open Telegram'=>'Відкрити Telegram',
+   'Your name'=>'Ваше ім’я','Message'=>'Повідомлення','Phone number'=>'Номер телефону',
+   'Preferred call time'=>'Зручний час для дзвінка','Morning'=>'Вранці','Afternoon'=>'Вдень','Evening'=>'Увечері',
+   'What do you need?'=>'Що вас цікавить?','Service'=>'Послуга','Product'=>'Товар','Other'=>'Інше',
+   'Request details'=>'Деталі запиту','Full name'=>'Повне ім’я','Phone'=>'Телефон',
+   'I agree to the terms'=>'Підтверджую згоду з умовами','I agree'=>'Погоджуюсь',
+   'Rate our service'=>'Оцініть нашу роботу','Your feedback'=>'Ваш відгук',
+   'Attendance date'=>'Дата участі','Number of attendees'=>'Кількість учасників',
+   'Thank you! Your message has been sent.'=>'Дякуємо! Ваше повідомлення надіслано.',
+   'Security check failed. Please try again.'=>'Перевірку безпеки не пройдено. Спробуйте ще раз.',
+   'Please wait and try again.'=>'Зачекайте та спробуйте ще раз.',
+   'Too many requests. Try again later.'=>'Забагато запитів. Спробуйте пізніше.',
+   'Invalid form.'=>'Некоректна форма.','Mail could not be sent by this server.'=>'Сервер не зміг надіслати листа.',
+   'Required: '=>'Обов’язкове поле: ','Invalid email: '=>'Некоректна email-адреса: ',
+   'File exceeds 5 MB or upload failed.'=>'Файл перевищує 5 МБ або сталася помилка завантаження.',
+   'File type not allowed.'=>'Цей тип файлу заборонено.','Only JPG, PNG and WebP images are allowed.'=>'Дозволені лише зображення JPG, PNG та WebP.',
+   'Required file: '=>'Потрібно додати файл: ','File upload failed.'=>'Не вдалося завантажити файл.',
+   'Pro access required.'=>'Потрібен доступ PRO.'
+  ];
+  return strtr($html,$map);
  }
  private function settings_data(){ $s=get_option(self::OPT,[]);return wp_parse_args(is_array($s)?$s:[],['email'=>get_option('admin_email')]);}
  private function forms(){return get_posts(['post_type'=>self::FORM,'post_status'=>'publish','numberposts'=>-1]);}
@@ -156,6 +204,7 @@ final class UA_Forms {
  }
  public function builder(){
   if(!current_user_can('manage_options'))return;
+  ob_start();
   $id=absint($_GET['form']??0);$post=$id?get_post($id):null;$schema=$id?$this->schema($id):[];
   $templates=get_posts(['post_type'=>self::TEMPLATE,'numberposts'=>-1,'post_status'=>'publish']);
   ?>
@@ -169,6 +218,7 @@ final class UA_Forms {
   <aside class="uaf-panel"><h2>Field properties</h2><div id="uaf-properties"><p>Select a field to edit it.</p></div><hr><p><b>Embed</b></p><code id="uaf-shortcode"><?php echo $id?'[ua_form id="'.$id.'"]':'Save the form first';?></code></aside></div>
   <h2>Forms</h2><table class="widefat striped"><thead><tr><th>Name</th><th>Shortcode</th><th></th></tr></thead><tbody><?php foreach($this->forms() as $f):?><tr><td><?php echo esc_html($f->post_title);?></td><td><code>[ua_form id="<?php echo (int)$f->ID;?>"]</code></td><td><a href="<?php echo esc_url(admin_url('admin.php?page=ua-forms&form='.$f->ID));?>">Edit</a> | <a href="<?php echo esc_url(get_delete_post_link($f->ID));?>" onclick="return confirm('Delete this form?')">Delete</a></td></tr><?php endforeach;?></tbody></table></div>
   <script>window.UAFInitial=<?php echo wp_json_encode($schema);?>;window.UAFFormId=<?php echo (int)$id;?>;</script><?php
+  echo $this->translate_output(ob_get_clean());
  }
  private function clean_schema($items){
   $allowed=['text','textarea','editor','email','phone','number','url','radio','checkbox','select','date','file','image','image_display','viber','telegram','heading','paragraph','divider','calculator','pagebreak'];$out=[];
@@ -193,13 +243,13 @@ final class UA_Forms {
   $id=absint($_POST['id']??0);$p=get_post($id);if(!$p||$p->post_type!==self::TEMPLATE)wp_send_json_error(['message'=>'Template not found'],404);
   wp_send_json_success(['schema'=>$this->schema($id)]);
  }
- public function templates(){if(!current_user_can('manage_options'))return;echo '<div class="wrap"><h1>UA Forms templates</h1><p>Save a configured form as a reusable template from the builder. Templates are stored on this website.</p><p><a class="button button-primary" href="'.esc_url(admin_url('admin.php?page=ua-forms')).'">Open builder</a></p><ul>';foreach(get_posts(['post_type'=>self::TEMPLATE,'numberposts'=>-1]) as $t)echo '<li>'.esc_html($t->post_title).'</li>';echo '</ul></div>';}
- public function submissions(){if(!current_user_can('manage_options'))return;$items=get_posts(['post_type'=>'uaf_submission','numberposts'=>50,'post_status'=>'private']);echo '<div class="wrap"><h1>Form submissions</h1><table class="widefat striped"><thead><tr><th>Date</th><th>Form</th><th>Details</th></tr></thead><tbody>';foreach($items as $p)echo '<tr><td>'.esc_html($p->post_date).'</td><td>'.esc_html(get_post_meta($p->ID,'_uaf_form_title',true)).'</td><td><pre>'.esc_html(get_post_meta($p->ID,'_uaf_data',true)).'</pre></td></tr>';echo '</tbody></table></div>';}
+ public function templates(){if(!current_user_can('manage_options'))return;ob_start();echo '<div class="wrap"><h1>UA Forms templates</h1><p>Save a configured form as a reusable template from the builder. Templates are stored on this website.</p><p><a class="button button-primary" href="'.esc_url(admin_url('admin.php?page=ua-forms')).'">Open builder</a></p><ul>';foreach(get_posts(['post_type'=>self::TEMPLATE,'numberposts'=>-1]) as $t)echo '<li>'.esc_html($t->post_title).'</li>';echo '</ul></div>';echo $this->translate_output(ob_get_clean());}
+ public function submissions(){if(!current_user_can('manage_options'))return;ob_start();$items=get_posts(['post_type'=>'uaf_submission','numberposts'=>50,'post_status'=>'private']);echo '<div class="wrap"><h1>Form submissions</h1><table class="widefat striped"><thead><tr><th>Date</th><th>Form</th><th>Details</th></tr></thead><tbody>';foreach($items as $p)echo '<tr><td>'.esc_html($p->post_date).'</td><td>'.esc_html(get_post_meta($p->ID,'_uaf_form_title',true)).'</td><td><pre>'.esc_html(get_post_meta($p->ID,'_uaf_data',true)).'</pre></td></tr>';echo '</tbody></table></div>';echo $this->translate_output(ob_get_clean());}
  public function shortcode($atts){
   $a=shortcode_atts(['id'=>0],$atts);$id=absint($a['id']);$p=get_post($id);if(!$p||$p->post_type!==self::FORM)return '';$schema=$this->schema($id);if(!$schema)return '';
   wp_enqueue_style('uaf-front');wp_enqueue_script('uaf-front');if(array_filter($schema,function($f){return isset($f['type'])&&$f['type']==='editor';}))wp_enqueue_editor();$cols=min(4,max(1,absint(get_post_meta($id,'_uaf_columns',true)?:1)));
   $captcha_a=wp_rand(1,9);$captcha_b=wp_rand(1,9);$captcha_payload=$captcha_a.':'.$captcha_b;$captcha_token=base64_encode($captcha_payload.'|'.hash_hmac('sha256',$captcha_payload,wp_salt('auth')));
-  ob_start();?><form class="uaf-form" data-form="<?php echo $id;?>" enctype="multipart/form-data"><div class="uaf-form-grid" style="--uaf-cols:<?php echo $cols;?>"><?php foreach($schema as $f)$this->front_field($f);?></div><div class="uaf-honeypot" aria-hidden="true"><label>Company<input name="uaf_company" tabindex="-1" autocomplete="off"></label></div><input type="hidden" name="form_id" value="<?php echo $id;?>"><input type="hidden" name="uaf_nonce" value="<?php echo esc_attr(wp_create_nonce('uaf_submit'));?>"><input type="hidden" name="uaf_started" value="<?php echo time();?>"><div class="uaf-captcha"><label>Security check: <?php echo (int)$captcha_a;?> + <?php echo (int)$captcha_b;?> = <input type="number" name="uaf_captcha_answer" required inputmode="numeric" aria-label="Answer to security question"></label><input type="hidden" name="uaf_captcha_token" value="<?php echo esc_attr($captcha_token);?>"></div><button class="uaf-submit" type="submit">Send</button><div class="uaf-feedback" aria-live="polite"></div></form><?php return ob_get_clean();
+  ob_start();?><form class="uaf-form" data-form="<?php echo $id;?>" enctype="multipart/form-data"><div class="uaf-form-grid" style="--uaf-cols:<?php echo $cols;?>"><?php foreach($schema as $f)$this->front_field($f);?></div><div class="uaf-honeypot" aria-hidden="true"><label>Company<input name="uaf_company" tabindex="-1" autocomplete="off"></label></div><input type="hidden" name="form_id" value="<?php echo $id;?>"><input type="hidden" name="uaf_nonce" value="<?php echo esc_attr(wp_create_nonce('uaf_submit'));?>"><input type="hidden" name="uaf_started" value="<?php echo time();?>"><div class="uaf-captcha"><label>Security check: <?php echo (int)$captcha_a;?> + <?php echo (int)$captcha_b;?> = <input type="number" name="uaf_captcha_answer" required inputmode="numeric" aria-label="Answer to security question"></label><input type="hidden" name="uaf_captcha_token" value="<?php echo esc_attr($captcha_token);?>"></div><button class="uaf-submit" type="submit">Send</button><div class="uaf-feedback" aria-live="polite"></div></form><?php return $this->translate_output(ob_get_clean());
  }
  private function front_field($f){
   $t=$f['type'];$k=sanitize_key($f['key']);$n='uaf_fields['.$k.']';$req=!empty($f['required'])?'required':'';$w=(int)$f['width'];$h=(int)$f['height'];
@@ -265,9 +315,10 @@ final class UA_Forms {
   wp_send_json_success(['message'=>'Thank you! Your message has been sent.']);
  }
  public function settings(){
-  if(!current_user_can('manage_options'))return;$s=$this->settings_data();$price=$this->get_price();$pro=$this->is_pro();?>
+  if(!current_user_can('manage_options'))return;ob_start();$s=$this->settings_data();$price=$this->get_price();$pro=$this->is_pro();?>
   <div class="wrap uaf-admin"><h1>UA Forms — Settings</h1><form method="post" action="<?php echo esc_url(admin_url('admin-post.php'));?>"><?php wp_nonce_field('uaf_settings');?><input type="hidden" name="action" value="uaf_settings"><h2>Email delivery</h2><table class="form-table"><tr><th>Notification email</th><td><input class="regular-text" type="email" name="email" value="<?php echo esc_attr($s['email']);?>" required><p class="description">Uses WordPress wp_mail(). No additional form plugin or mail API is required. Actual delivery depends on your hosting mail service.</p></td></tr></table><h2>UA Project Manager / Freemius</h2><div class="notice notice-info inline"><p>Оплата, ціна, Product ID, Plan ID та ключі Freemius налаштовуються централізовано в <b>UA Project Manager → Pay Box → Послуги → UA Forms</b>. SDK та дублювання платіжних налаштувань у цьому плагіні не потрібні. Підписані Freemius webhooks і перевірку Pro-ліцензії виконує Pay Box.</p></div><p><button class="button button-primary">Save settings</button></p></form>
   <hr><h2>Plan and upgrade</h2><div class="uaf-pro-card"><h3><?php echo $pro?'UA Forms Pro active':'UA Forms Free';?></h3><p>Free: visual form builder, reusable templates, email notifications, contact fields and spam protection. Free target policy: one production website plus localhost. Central activation across separate WordPress installations is not connected yet; the current hostname lock is local to this installation.</p><p>Pro: unlimited websites, calculator fields and multi-page forms.</p><p><b>Price:</b> <?php echo $price?esc_html($this->format_price($price)):'Not synced — configure the UA Forms service in UA Project Manager → Pay Box → Services.';?></p><a class="button button-primary" href="<?php echo esc_url($this->upgrade_url());?>" target="_blank" rel="noopener">Upgrade to Pro</a> <a class="button" href="<?php echo esc_url(wp_nonce_url(admin_url('admin-post.php?action=uaf_refresh_price'),'uaf_refresh_price'));?>">Refresh price</a></div></div><?php
+  echo $this->translate_output(ob_get_clean());
  }
  public function save_settings(){
   if(!current_user_can('manage_options'))wp_die('Forbidden');check_admin_referer('uaf_settings');
