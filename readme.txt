@@ -3,7 +3,7 @@ Contributors: uaserver
 Tags: forms, contact-form, form-builder, drag-and-drop
 Requires at least: 6.0
 Requires PHP: 7.4
-Stable tag: 1.0.1
+Stable tag: 1.0.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,6 +27,9 @@ Features:
 * Private submissions archive.
 * Honeypot, minimum completion time, rate limiting, validation and file upload restrictions.
 * UA Project Manager Pay Box integration for Freemius pricing, hosted checkout and Pro license status.
+* Six built-in templates: contact, callback, quote, registration, feedback and event registration.
+* Ukrainian interface when the WordPress site language is Ukrainian; English interface for other site languages.
+* Automatic updates through GitHub Releases, using a stable latest-release ZIP URL.
 
 Email delivery uses the site's WordPress mail transport. Delivery depends on the hosting provider.
 
@@ -43,6 +46,11 @@ Email delivery uses the site's WordPress mail transport. Delivery depends on the
 Configure the UA Forms service in UA Project Manager > Pay Box > Services. Freemius product credentials, checkout and signed webhooks are managed centrally by Pay Box.
 
 == Changelog ==
+
+= 1.0.2 =
+* Added six built-in form templates on activation.
+* Added Ukrainian/English interface selection from the WordPress site language.
+* Added GitHub Releases automatic updates and a stable package URL.
 
 = 1.0.1 =
 * Added multi-page navigation and server-side calculator evaluation for Pro.
