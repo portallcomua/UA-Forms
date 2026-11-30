@@ -22,7 +22,7 @@ jobs:
         shell: bash
         run: |
           TAG="${GITHUB_REF_NAME#v}"
-          FILE_VERSION="$(grep -m1 'Version:' ua-forms.php | sed 's/.*Version: *//; s/[[:space:]]*\*\///')"
+          FILE_VERSION="$(grep -m1 'Version:' ua-forms.php | sed 's/.*Version: *//' | tr -d '[:space:]')"
           if [ "$TAG" != "$FILE_VERSION" ]; then
             echo "Tag $TAG does not match plugin header $FILE_VERSION"
             exit 1
