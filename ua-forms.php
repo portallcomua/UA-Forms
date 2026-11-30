@@ -361,7 +361,7 @@ if(class_exists('WP_Widget')&&!class_exists('UA_Forms_Widget')){
  class UA_Forms_Widget extends WP_Widget{
   public function __construct(){parent::__construct('ua_forms_widget','UA Forms',['description'=>'Display a UA Forms form.']);}
   public function widget($args,$instance){$id=absint($instance['form_id']??0);if(!$id)return;echo $args['before_widget']??'';echo do_shortcode('[ua_form id="'.$id.'"]');echo $args['after_widget']??'';}
-  public function form($instance){$selected=absint($instance['form_id']??0);$forms=get_posts(['post_type'=>'uaf_form','post_status'=>'publish','numberposts'=>-1]);echo '<p><label for="'.$this->get_field_id('form_id').'">Form</label><select class="widefat" id="'.$this->get_field_id('form_id').'" name="'.$this->get_field_name('form_id').'"><option value="0">Select form</option>';foreach($forms as $form)echo '<option value="'.(int)$form->ID.'" '.selected($selected,$form->ID,false).'>'.esc_html($form->post_title).'</option>';echo '</select></p>';}
+  public function form($instance){$uk=strpos(strtolower(get_locale()),'uk')===0;$selected=absint($instance['form_id']??0);$forms=get_posts(['post_type'=>'uaf_form','post_status'=>'publish','numberposts'=>-1]);echo '<p><label for="'.$this->get_field_id('form_id').'">'.($uk?'Форма':'Form').'</label><select class="widefat" id="'.$this->get_field_id('form_id').'" name="'.$this->get_field_name('form_id').'"><option value="0">'.($uk?'Оберіть форму':'Select form').'</option>';foreach($forms as $form)echo '<option value="'.(int)$form->ID.'" '.selected($selected,$form->ID,false).'>'.esc_html($form->post_title).'</option>';echo '</select></p>';}
   public function update($new,$old){return ['form_id'=>absint($new['form_id']??0)];}
  }
 }
