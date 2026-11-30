@@ -3,7 +3,7 @@
  * Plugin Name: UA Forms
  * Plugin URI: https://uaserver.pp.ua/
  * Description: Visual form builder, reusable templates, secure submissions and Pro features.
- * Version: 1.0.1
+ * Version: 1.0.2
  * Author: UAServer
  * Author URI: https://uaserver.pp.ua/
  * Text Domain: ua-forms
@@ -12,7 +12,7 @@
  * Requires PHP: 7.4
  */
 if (!defined('ABSPATH')) exit;
-define('UAF_VERSION','1.0.1');
+define('UAF_VERSION','1.0.2');
 define('UAF_FILE',__FILE__);
 define('UAF_PATH',plugin_dir_path(__FILE__));
 define('UAF_URL',plugin_dir_url(__FILE__));
@@ -23,6 +23,7 @@ final class UA_Forms {
  public static function instance(){return self::$instance?:self::$instance=new self();}
  private function __construct(){
   add_action('init',[$this,'types']);
+  add_action('init',[$this,'seed_default_templates'],40);
   add_action('init',[$this,'register_block']);
   add_action('widgets_init',[$this,'register_widget']);
   add_action('init',[$this,'register_paybox_service'],30);
@@ -38,11 +39,60 @@ final class UA_Forms {
   add_action('admin_post_uaf_refresh_price',[$this,'refresh_price']);
   add_action('uapm_pro_access_changed',[$this,'uapm_access_changed'],10,5);
   add_filter('plugin_action_links_'.plugin_basename(__FILE__),[$this,'action_links']);
+  require_once UAF_PATH.'includes/class-uaf-github-updater.php';
+  UAF_GitHub_Updater::instance();
  }
  public function types(){
   register_post_type(self::FORM,['labels'=>['name'=>'UA Forms','singular_name'=>'Form'],'public'=>false,'show_ui'=>false,'supports'=>['title']]);
   register_post_type(self::TEMPLATE,['labels'=>['name'=>'UA Form Templates','singular_name'=>'Template'],'public'=>false,'show_ui'=>false,'supports'=>['title']]);
   register_post_type('uaf_submission',['labels'=>['name'=>'UA Form Submissions','singular_name'=>'Submission'],'public'=>false,'show_ui'=>false,'supports'=>['title']]);
+ }
+
+ public function seed_default_templates(){
+  if(get_option('uaf_default_templates_seeded_v1'))return;
+  $uk=strpos(strtolower(get_locale()),'uk')===0;
+  $templates=[
+   'contact'=>[$uk?'Контактна форма':'Contact form',[
+    ['key'=>'name','type'=>'text','label'=>$uk?'Ваше ім’я':'Your name','required'=>true,'width'=>100],
+    ['key'=>'email','type'=>'email','label'=>'Email','required'=>true,'width'=>100],
+    ['key'=>'message','type'=>'textarea','label'=>$uk?'Повідомлення':'Message','required'=>true,'width'=>100,'height'=>140]
+   ]],
+   'callback'=>[$uk?'Замовити дзвінок':'Request a callback',[
+    ['key'=>'name','type'=>'text','label'=>$uk?'Ваше ім’я':'Your name','required'=>true,'width'=>100],
+    ['key'=>'phone','type'=>'phone','label'=>$uk?'Номер телефону':'Phone number','required'=>true,'width'=>100],
+    ['key'=>'time','type'=>'select','label'=>$uk?'Зручний час для дзвінка':'Preferred call time','required'=>false,'options'=>[$uk?'Вранці':'Morning',$uk?'Вдень':'Afternoon',$uk?'Увечері':'Evening'],'width'=>100]
+   ]],
+   'quote'=>[$uk?'Запит на розрахунок вартості':'Request a quote',[
+    ['key'=>'name','type'=>'text','label'=>$uk?'Ваше ім’я':'Your name','required'=>true,'width'=>50],
+    ['key'=>'email','type'=>'email','label'=>'Email','required'=>true,'width'=>50],
+    ['key'=>'service','type'=>'select','label'=>$uk?'Що вас цікавить?':'What do you need?','required'=>true,'options'=>[$uk?'Послуга':'Service',$uk?'Товар':'Product',$uk?'Інше':'Other'],'width'=>100],
+    ['key'=>'details','type'=>'textarea','label'=>$uk?'Деталі запиту':'Request details','required'=>false,'width'=>100,'height'=>120]
+   ]],
+   'registration'=>[$uk?'Реєстраційна форма':'Registration form',[
+    ['key'=>'name','type'=>'text','label'=>$uk?'Повне ім’я':'Full name','required'=>true,'width'=>100],
+    ['key'=>'email','type'=>'email','label'=>'Email','required'=>true,'width'=>100],
+    ['key'=>'phone','type'=>'phone','label'=>$uk?'Телефон':'Phone','required'=>true,'width'=>100],
+    ['key'=>'terms','type'=>'checkbox','label'=>$uk?'Підтверджую згоду з умовами':'I agree to the terms','required'=>true,'options'=>[$uk?'Погоджуюсь':'I agree'],'width'=>100]
+   ]],
+   'feedback'=>[$uk?'Відгук клієнта':'Customer feedback',[
+    ['key'=>'name','type'=>'text','label'=>$uk?'Ваше ім’я':'Your name','required'=>false,'width'=>100],
+    ['key'=>'rating','type'=>'radio','label'=>$uk?'Оцініть нашу роботу':'Rate our service','required'=>true,'options'=>['5 — ⭐⭐⭐⭐⭐','4 — ⭐⭐⭐⭐','3 — ⭐⭐⭐','2 — ⭐⭐','1 — ⭐'],'width'=>100],
+    ['key'=>'feedback','type'=>'textarea','label'=>$uk?'Ваш відгук':'Your feedback','required'=>true,'width'=>100,'height'=>140]
+   ]],
+   'event'=>[$uk?'Реєстрація на подію':'Event registration',[
+    ['key'=>'name','type'=>'text','label'=>$uk?'Ваше ім’я':'Your name','required'=>true,'width'=>50],
+    ['key'=>'email','type'=>'email','label'=>'Email','required'=>true,'width'=>50],
+    ['key'=>'event_date','type'=>'date','label'=>$uk?'Дата участі':'Attendance date','required'=>true,'width'=>100],
+    ['key'=>'participants','type'=>'number','label'=>$uk?'Кількість учасників':'Number of attendees','required'=>true,'width'=>100,'min'=>1,'max'=>20,'step'=>1]
+   ]]
+  ];
+  foreach($templates as $key=>$item){
+   $existing=get_posts(['post_type'=>self::TEMPLATE,'post_status'=>'any','numberposts'=>1,'meta_key'=>'_uaf_builtin_key','meta_value'=>$key]);
+   if($existing)continue;
+   $id=wp_insert_post(['post_type'=>self::TEMPLATE,'post_status'=>'publish','post_title'=>$item[0]],true);
+   if(!is_wp_error($id)&&$id){update_post_meta($id,'_uaf_schema',$item[1]);update_post_meta($id,'_uaf_builtin_key',$key);}
+  }
+  update_option('uaf_default_templates_seeded_v1',1,false);
  }
  public function menu(){
   add_menu_page('UA Forms','UA Forms','manage_options','ua-forms',[$this,'builder'],'dashicons-feedback',26);
