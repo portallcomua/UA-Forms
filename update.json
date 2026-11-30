@@ -1,8 +1,8 @@
 {
-  "version": "1.0.1",
+  "version": "1.0.3",
   "package": "https://github.com/portallcomua/UA-Forms/releases/latest/download/ua-forms.zip",
   "requires": "6.0",
   "requires_php": "7.4",
   "tested": "6.8",
-  "changelog": "The current public release. The next release will include six built-in templates, Ukrainian/English interface selection and GitHub automatic updates."
+  "changelog": "See the release notes for this version."
 }
