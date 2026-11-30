@@ -314,14 +314,14 @@ final class UA_Forms {
   if(!$id||(!$confirm&&!$unsubscribe))return;$subscriber=get_post($id);if(!$subscriber||$subscriber->post_type!==self::SUBSCRIBER)return;
   if($confirm){$stored=(string)get_post_meta($id,'_uaf_confirm_hash',true);if($stored&&hash_equals($stored,hash('sha256',$confirm))){update_post_meta($id,'_uaf_sub_status','active');delete_post_meta($id,'_uaf_confirm_hash');update_post_meta($id,'_uaf_confirmed_at',current_time('mysql'));$status='confirmed';}else{$status='invalid';}}
   else{$stored=(string)get_post_meta($id,'_uaf_unsubscribe_hash',true);if($stored&&hash_equals($stored,hash('sha256',$unsubscribe))){update_post_meta($id,'_uaf_sub_status','unsubscribed');$status='unsubscribed';}else{$status='invalid';}}
-  $url=remove_query_arg(['uaf_confirm','uaf_unsubscribe','uaf_subscriber']);wp_safe_redirect(add_query_arg('uaf_subscription',$status,$url));exit;
+  $return_url=wp_validate_redirect((string)get_post_meta($id,'_uaf_return_url',true),home_url('/'));$url=remove_query_arg(['uaf_confirm','uaf_unsubscribe','uaf_subscriber','uaf_subscription'],$return_url);wp_safe_redirect(add_query_arg('uaf_subscription',$status,$url));exit;
  }
  private function subscribe_email($email){
   $email=sanitize_email($email);if(!is_email($email))return new WP_Error('invalid_email',$this->message('Please enter a valid email address.','Вкажіть коректну email-адресу.'));
   $existing=get_posts(['post_type'=>self::SUBSCRIBER,'post_status'=>'private','numberposts'=>1,'meta_key'=>'_uaf_sub_email','meta_value'=>$email]);$id=$existing?(int)$existing[0]->ID:0;
   if($id&&get_post_meta($id,'_uaf_sub_status',true)==='active')return true;
   if(!$id){$id=wp_insert_post(['post_type'=>self::SUBSCRIBER,'post_status'=>'private','post_title'=>$email],true);if(is_wp_error($id))return $id;}
-  update_post_meta($id,'_uaf_sub_email',$email);update_post_meta($id,'_uaf_sub_status','pending');
+  update_post_meta($id,'_uaf_sub_email',$email);update_post_meta($id,'_uaf_sub_status','pending');$return_url=wp_get_referer();if($return_url)update_post_meta($id,'_uaf_return_url',wp_validate_redirect($return_url,home_url('/')));
   $confirm=wp_generate_password(48,false,false);$unsubscribe=wp_generate_password(48,false,false);
   update_post_meta($id,'_uaf_confirm_hash',hash('sha256',$confirm));update_post_meta($id,'_uaf_unsubscribe_hash',hash('sha256',$unsubscribe));
   $confirm_url=add_query_arg(['uaf_confirm'=>$confirm,'uaf_subscriber'=>$id],home_url('/'));
