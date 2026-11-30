@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.3 — email subscriptions
+- Added a seventh built-in email subscription form template.
+- Added double opt-in confirmation, private subscriber storage and subscriber status screen.
+- Automatically notify confirmed subscribers when a new standard WordPress post is published, using the post title as subject and a short excerpt plus permalink in the email.
+- Added unsubscribe links and queued batch delivery through WP-Cron.
+
+
 ## 1.0.2 — localization, templates and updates
 - Added six built-in templates: contact, callback, quote, registration, feedback and event registration.
 - Added Ukrainian/English language selection based on the WordPress site locale across the main builder, public forms, common settings screens, widget and Gutenberg block.
