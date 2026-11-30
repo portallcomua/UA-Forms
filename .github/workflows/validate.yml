@@ -1,0 +1,33 @@
+name: UA Forms validation
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          tools: none
+      - name: Check PHP syntax
+        run: |
+          php -l ua-forms.php
+          find includes -name '*.php' -print0 | xargs -0 -r -n1 php -l
+      - name: Check JavaScript syntax
+        run: |
+          node --check assets/admin.js
+          node --check assets/front.js
+          node --check assets/block.js
+      - name: Validate update manifest
+        run: |
+          node -e "const m=require('./update.json'); if(!/^\\d+\\.\\d+\\.\\d+$/.test(m.version)||!m.package.includes('/releases/latest/download/ua-forms.zip')) process.exit(1);"
