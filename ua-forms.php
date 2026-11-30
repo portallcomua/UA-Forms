@@ -3,7 +3,7 @@
  * Plugin Name: UA Forms
  * Plugin URI: https://uaserver.pp.ua/
  * Description: Visual form builder, reusable templates, secure submissions and Pro features.
- * Version: 1.0.2
+ * Version: 1.0.3
  * Author: UAServer
  * Author URI: https://uaserver.pp.ua/
  * Text Domain: ua-forms
@@ -12,7 +12,7 @@
  * Requires PHP: 7.4
  */
 if (!defined('ABSPATH')) exit;
-define('UAF_VERSION','1.0.2');
+define('UAF_VERSION','1.0.3');
 define('UAF_FILE',__FILE__);
 define('UAF_PATH',plugin_dir_path(__FILE__));
 define('UAF_URL',plugin_dir_url(__FILE__));
