@@ -14,7 +14,7 @@
 ## Builder
 - Add fields by clicking or dragging; reorder fields by dragging the handle.
 - Edit labels, placeholders, help text, required state, width and field-specific settings.
-- Phone, Viber and Telegram fields support a configurable input mask. Use `9` as a digit placeholder; punctuation and spaces are literal. Default: `+38 (099) 999-99-99`.
+- Phone, Viber and Telegram fields support a configurable input mask. Use `9` as a digit placeholder; punctuation and spaces are literal. Default: `+38 (999) 999-99-99`.
 - Heading is a section title only; it does not collect visitor input.
 - Text block displays explanatory text; it does not collect visitor input.
 - Divider inserts a horizontal separator; it does not collect visitor input.
