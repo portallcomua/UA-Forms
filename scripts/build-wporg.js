@@ -39,6 +39,7 @@ php = php.replace("'divider','calculator','pagebreak'];", "'divider'];");
 php = php.replace("if(in_array($type,['calculator','pagebreak'],true)&&!$this->is_pro())continue;", '');
 php = php.replace("  if($t==='pagebreak'){if(!$this->is_pro())return;echo '<div class=\"uaf-page-break\" data-page-break=\"1\"></div>';return;}\n", '');
 php = php.replace("elseif($t==='calculator'&&$this->is_pro())echo '<input type=\"number\" name=\"'.esc_attr($n).'\" data-uaf-calculator=\"'.esc_attr($f['formula']).'\" min=\"'.esc_attr($f['min']).'\" max=\"'.esc_attr($f['max']).'\" step=\"'.esc_attr($f['step']).'\" '.$req.' readonly>'", '');
+php = php.replace("  ;\n  else{$type=", "  else{$type=");
 php = replaceRegex(
   php,
   /if\(\$t==='calculator'\)\{if\(!\$this->is_pro\(\)\)wp_send_json_error\(\['message'=>\$this->message\('Pro access required\.'[\s\S]*?\$v=\(string\)min\(\(float\)\$f\['max'\],max\(\(float\)\$f\['min'\],\$calculated\)\);\}elseif\(is_array\(\$v\)\)/,
