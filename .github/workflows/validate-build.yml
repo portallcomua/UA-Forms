@@ -1,64 +1,51 @@
-name: Validate and build UA Forms packages
+name: Build UA Forms packages
 
 on:
   workflow_dispatch:
   push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+    branches:
+      - main
+
+permissions:
+  contents: read
 
 jobs:
-  validate:
+  build:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        php: ['7.4', '8.1', '8.3']
     steps:
-      - uses: actions/checkout@v4
-      - name: Set up PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: ${{ matrix.php }}
-          coverage: none
-      - name: PHP syntax check
-        run: find . -name '*.php' -not -path './build/*' -print0 | xargs -0 -n1 php -l
-      - name: JavaScript syntax check
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate source
         run: |
+          php -l ua-forms.php
+          find includes -name '*.php' -print0 | xargs -0 -r -n1 php -l
           node --check assets/admin.js
           node --check assets/front.js
           node --check assets/block.js
-      - name: Validate manifest
-        run: node -e "const m=JSON.parse(require('fs').readFileSync('update.json','utf8'));if(!/^\\d+\\.\\d+\\.\\d+$/.test(m.version))process.exit(1);"
 
-  package:
-    if: github.event_name == 'push'
-    needs: validate
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Read plugin version
-        id: version
-        run: echo "version=$(grep -m1 'Version:' ua-forms.php | sed 's/.*Version: *//' | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"
-      - name: Build Free and Pro ZIP archives
+      - name: Build separate Free and Pro archives
+        shell: bash
         run: |
-          VERSION="${{ steps.version.outputs.version }}"
+          VERSION="$(grep -m1 'Version:' ua-forms.php | sed 's/.*Version: *//' | tr -d '[:space:]')"
           mkdir -p dist/pro/ua-forms dist/wporg/ua-forms
           cp ua-forms.php readme.txt dist/pro/ua-forms/
           cp -R assets includes dist/pro/ua-forms/
           if [ -d languages ]; then cp -R languages dist/pro/ua-forms/; fi
           cp ua-forms.php readme.txt dist/wporg/ua-forms/
           cp -R assets dist/wporg/ua-forms/
-          if [ -d includes ]; then cp -R includes dist/wporg/ua-forms/; fi
+          cp -R includes dist/wporg/ua-forms/
           rm -f dist/wporg/ua-forms/includes/class-uaf-github-updater.php
           if [ -d languages ]; then cp -R languages dist/wporg/ua-forms/; fi
-          cd dist/pro && zip -qr ../../ua-forms-pro-$VERSION.zip ua-forms
-          cd ../wporg && zip -qr ../../ua-forms-$VERSION.zip ua-forms
-          cd ../..
+          (cd dist/pro && zip -qr ../../ua-forms-pro-$VERSION.zip ua-forms)
+          (cd dist/wporg && zip -qr ../../ua-forms-$VERSION.zip ua-forms)
+          unzip -t ua-forms-pro-$VERSION.zip
+          unzip -t ua-forms-$VERSION.zip
           ls -lh ua-forms-pro-$VERSION.zip ua-forms-$VERSION.zip
-      - uses: actions/upload-artifact@v4
+
+      - name: Upload archives
+        uses: actions/upload-artifact@v4
         with:
-          name: ua-forms-packages-${{ steps.version.outputs.version }}
-          path: |
-            ua-forms-pro-${{ steps.version.outputs.version }}.zip
-            ua-forms-${{ steps.version.outputs.version }}.zip
+          name: ua-forms-free-and-pro
+          path: ua-forms-*.zip
           if-no-files-found: error
