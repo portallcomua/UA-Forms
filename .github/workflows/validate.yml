@@ -40,11 +40,16 @@ jobs:
           const readme = fs.readFileSync('readme.txt', 'utf8');
           const proReadme = fs.readFileSync('readme-pro.txt', 'utf8');
           const manifest = JSON.parse(fs.readFileSync('update.json', 'utf8'));
-          const version = (php.match(/Version:\\s*([0-9.]+)/) || [])[1];
-          const constant = (php.match(/UAF_VERSION','([0-9.]+)'/) || [])[1];
-          const stable = (readme.match(/Stable tag:\\s*([0-9.]+)/i) || [])[1];
-          const proVersion = (proReadme.match(/Version:\\s*([0-9.]+)/i) || [])[1];
+          const versionLine = php.split('\n').find(line => line.includes('* Version:'));
+          const version = versionLine && versionLine.split(':').pop().trim();
+          const constant = php.split("define('UAF_VERSION','")[1]?.split("'")[0];
+          const stableLine = readme.split('\n').find(line => line.toLowerCase().startsWith('stable tag:'));
+          const stable = stableLine && stableLine.split(':').pop().trim();
+          const proLine = proReadme.split('\n').find(line => line.startsWith('Version:'));
+          const proVersion = proLine && proLine.split(':').pop().trim();
           if (!version || version !== constant || version !== stable || version !== proVersion) throw new Error('Plugin, Free readme and Pro readme versions must match');
-          if (!/^\\d+\\.\\d+\\.\\d+$/.test(manifest.version)) throw new Error('Invalid update manifest version');
-          if (!/^https:\\/\\/github\\.com\\/portallcomua\\/UA-Forms\\/releases\\/latest\\/download\\/ua-forms(-pro)?\\.zip$/.test(manifest.package)) throw new Error('Invalid permanent release package URL');
+          const parts = String(manifest.version || '').split('.');
+          if (parts.length !== 3 || parts.some(part => !/^\d+$/.test(part))) throw new Error('Invalid update manifest version');
+          const prefix = 'https://github.com/portallcomua/UA-Forms/releases/latest/download/';
+          if (!manifest.package.startsWith(prefix) || !['ua-forms.zip', 'ua-forms-pro.zip'].includes(manifest.package.slice(prefix.length))) throw new Error('Invalid permanent release package URL');
           NODE
