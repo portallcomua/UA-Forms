@@ -60,7 +60,8 @@ function props(){
  });
 }
 function addField(type){
- if(['calculator','pagebreak'].includes(type)&&!UAFAdmin.isPro){alert(tr('This field requires UA Forms Pro.','Це поле доступне у UA Forms PRO.'));return;}
+ if(type==='subscription'&&fields.length){alert(tr('Email subscription is a dedicated form. Create it separately from contact forms.','Підписка на email — це окрема форма. Створіть її окремо від контактної форми.'));return;}
+ if(type!=='subscription'&&fields.some(f=>f.type==='subscription')){alert(tr('Remove the email subscription field before adding other fields.','Видаліть поле підписки, перш ніж додавати інші поля.'));return;}
  const f={key:key(),type,label:labels[type]||type,required:false,placeholder:'',help:'',mask:'+38 (999) 999-99-99',width:100,height:100,image_url:'',options:[tr('Option 1','Варіант 1'),tr('Option 2','Варіант 2')],default:'',min:0,max:100000,step:1};
  if(type==='subscription'){f.label=tr('Email address','Електронна адреса');f.required=true;f.placeholder=tr('Your email address','Ваша електронна адреса');}
  if(type==='heading')f.label=tr('Section heading','Заголовок розділу');
