@@ -1,8 +1,8 @@
 {
-  "version": "1.1.0",
-  "package": "https://github.com/portallcomua/UA-Forms/releases/latest/download/ua-forms-pro.zip",
+  "version": "1.0.3",
+  "package": "https://github.com/portallcomua/UA-Forms/releases/latest/download/ua-forms.zip",
   "requires": "6.0",
   "requires_php": "7.4",
   "tested": "6.8",
-  "changelog": "Builder improvements, configurable phone masks, form previews and separate Free/Pro release packages."
+  "changelog": "Email subscriptions and double opt-in confirmation."
 }
