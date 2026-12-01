@@ -44,7 +44,7 @@ function props(){
  let h='<div class="uaf-property-help">'+esc(descriptions[f.type]||'')+'</div><label>'+tr('Field label / text','Назва поля / текст')+'<input id="p-label" value="'+esc(f.label)+'"></label>';
  if(!staticField&&f.type!=='divider')h+='<label>'+tr('Placeholder','Підказка всередині поля')+'<input id="p-ph" value="'+esc(f.placeholder)+'"></label>';
  if(!staticField)h+='<label>'+tr('Help text','Пояснення під полем')+'<input id="p-help" value="'+esc(f.help)+'"></label>';
- if(f.type==='phone'||f.type==='viber'||f.type==='telegram')h+='<label>'+tr('Phone mask','Маска телефону')+'<input id="p-mask" value="'+esc(f.mask||'+38 (099) 999-99-99')+'" placeholder="+38 (099) 999-99-99"><small>'+tr('Use 9 for each digit. Other characters are shown as entered.','Використовуйте 9 для кожної цифри. Інші символи маски відображаються без змін.')+'</small></label>';
+ if(f.type==='phone'||f.type==='viber'||f.type==='telegram')h+='<label>'+tr('Phone mask','Маска телефону')+'<input id="p-mask" value="'+esc(f.mask||'+38 (999) 999-99-99')+'" placeholder="+38 (999) 999-99-99"><small>'+tr('Use 9 for each digit. Other characters are shown as entered.','Використовуйте 9 для кожної цифри. Інші символи маски відображаються без змін.')+'</small></label>';
  if(!staticField)h+='<label>'+tr('Width (%)','Ширина (%)')+'<input id="p-width" type="number" min="10" max="100" value="'+(f.width||100)+'"></label>';
  if(!staticField)h+='<label><input id="p-required" type="checkbox" '+(f.required?'checked':'')+'> '+tr('Required field','Обов’язкове поле')+'</label>';
  h+='<p class="description">'+tr('Internal field key:','Внутрішній ключ поля:')+' <code>'+esc(f.key)+'</code></p>';
@@ -61,7 +61,7 @@ function props(){
 }
 function addField(type){
  if(['calculator','pagebreak'].includes(type)&&!UAFAdmin.isPro){alert(tr('This field requires UA Forms Pro.','Це поле доступне у UA Forms PRO.'));return;}
- const f={key:key(),type,label:labels[type]||type,required:false,placeholder:'',help:'',mask:'+38 (099) 999-99-99',width:100,height:100,image_url:'',options:[tr('Option 1','Варіант 1'),tr('Option 2','Варіант 2')],default:'',min:0,max:100000,step:1};
+ const f={key:key(),type,label:labels[type]||type,required:false,placeholder:'',help:'',mask:'+38 (999) 999-99-99',width:100,height:100,image_url:'',options:[tr('Option 1','Варіант 1'),tr('Option 2','Варіант 2')],default:'',min:0,max:100000,step:1};
  if(type==='subscription'){f.label=tr('Email address','Електронна адреса');f.required=true;f.placeholder=tr('Your email address','Ваша електронна адреса');}
  if(type==='heading')f.label=tr('Section heading','Заголовок розділу');
  if(type==='paragraph')f.label=tr('Add your explanatory text here.','Додайте тут пояснювальний текст.');
