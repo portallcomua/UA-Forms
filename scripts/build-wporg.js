@@ -75,7 +75,7 @@ php = replaceRegex(
 );
 php = php.replace("register_activation_hook(__FILE__,function(){add_option('uaf_free_site',strtolower((string)wp_parse_url(home_url(),PHP_URL_HOST)),'','no');});", '');
 php = php.replace(/  <\?php if\(!\$this->allowed_install\(\)\):\?><div class="notice notice-warning"><p><b>Free activation hostname does not match this installation\.<\/b>[\s\S]*?<\?php endif;\?>\n/, '');
-php = php.replace("  if(!$this->allowed_install())wp_send_json_error(['message'=>'Free version is limited to one production website.'],403);\n", '');
+php = php.replace("if(!$this->allowed_install())wp_send_json_error(['message'=>'Free version is limited to one production website.'],403);", '');
 if (php.includes('allowed_install') || php.includes('uaf_free_site') || php.includes('upgrade_url')) fail('Free site restriction code remained');
 write(path.join(output, 'ua-forms.php'), php);
 
