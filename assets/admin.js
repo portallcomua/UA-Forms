@@ -1,5 +1,6 @@
 (function($){'use strict';
 let fields=Array.isArray(window.UAFInitial)?window.UAFInitial:[],selected=null;
+if(fields.some(f=>f&&f.type==='subscription'))fields=[fields.find(f=>f&&f.type==='subscription')];
 const uk=UAFAdmin.language==='uk',tr=(en,ua)=>uk?ua:en;
 const labels={text:tr('Text','Текст'),textarea:tr('Text area','Багаторядковий текст'),editor:tr('Rich text','Форматований текст'),email:'Email',phone:tr('Phone','Телефон'),number:tr('Number','Число'),url:tr('Website','Вебсайт'),radio:tr('Radio buttons','Перемикачі'),checkbox:tr('Checkboxes','Прапорці'),select:tr('Dropdown list','Випадаючий список'),date:tr('Date','Дата'),file:tr('File upload','Завантаження файлу'),image:tr('Image upload','Завантаження зображення'),image_display:tr('Image block','Блок зображення'),viber:'Viber',telegram:'Telegram',heading:tr('Heading','Заголовок'),paragraph:tr('Text block','Текстовий блок'),divider:tr('Divider','Розділювач'),calculator:tr('Calculator (Pro)','Калькулятор (PRO)'),pagebreak:tr('New page (Pro)','Нова сторінка (PRO)'),subscription:tr('Email subscription','Підписка на розсилку')};
 const descriptions={
