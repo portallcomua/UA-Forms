@@ -44,7 +44,8 @@ jobs:
       - name: Build Pro package
         run: |
           mkdir -p build/pro/ua-forms
-          cp ua-forms.php readme.txt build/pro/ua-forms/
+          cp ua-forms.php build/pro/ua-forms/
+          cp readme-pro.txt build/pro/ua-forms/readme.txt
           cp -R assets includes build/pro/ua-forms/
           if [ -d languages ]; then cp -R languages build/pro/ua-forms/; fi
           cd build/pro
