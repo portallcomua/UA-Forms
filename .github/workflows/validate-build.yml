@@ -30,7 +30,8 @@ jobs:
         run: |
           VERSION="$(grep -m1 'Version:' ua-forms.php | sed 's/.*Version: *//' | tr -d '[:space:]')"
           mkdir -p dist/pro/ua-forms dist/wporg/ua-forms
-          cp ua-forms.php readme.txt dist/pro/ua-forms/
+          cp ua-forms.php dist/pro/ua-forms/
+          cp readme-pro.txt dist/pro/ua-forms/readme.txt
           cp -R assets includes dist/pro/ua-forms/
           if [ -d languages ]; then cp -R languages dist/pro/ua-forms/; fi
           node scripts/build-wporg.js
