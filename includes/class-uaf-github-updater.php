@@ -7,7 +7,7 @@ if (!defined('ABSPATH')) exit;
  */
 final class UAF_GitHub_Updater {
     const MANIFEST = 'https://raw.githubusercontent.com/portallcomua/UA-Forms/main/update.json';
-    const PACKAGE  = 'https://github.com/portallcomua/UA-Forms/releases/latest/download/ua-forms.zip';
+    const PACKAGE  = 'https://github.com/portallcomua/UA-Forms/releases/latest/download/ua-forms-pro.zip';
     private static $instance;
 
     public static function instance() {
