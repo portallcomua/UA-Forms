@@ -44,8 +44,8 @@ document.addEventListener('submit',function(e){
 });
 function applyPhoneMask(input){
  const mask=input.getAttribute('data-uaf-phone-mask')||'+38 (099) 999-99-99';
- let digits=(input.value.match(/\\d/g)||[]).join('');
- const first=mask.indexOf('9');const prefix=(first>0?(mask.slice(0,first).match(/\\d/g)||[]).join(''):'');
+ let digits=(input.value.match(/\d/g)||[]).join('');
+ const first=mask.indexOf('9');const prefix=(first>0?(mask.slice(0,first).match(/\d/g)||[]).join(''):'');
  if(prefix&&digits.startsWith(prefix))digits=digits.slice(prefix.length);
  let out='',index=0;
  for(let i=0;i<mask.length;i++){
