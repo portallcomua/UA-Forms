@@ -42,6 +42,17 @@ document.addEventListener('submit',function(e){
  const b=f.querySelector('.uaf-submit'),m=f.querySelector('.uaf-feedback');b.disabled=true;m.textContent=t('Sending…','Надсилання…');const d=new FormData(f);d.append('action','uaf_submit');
  fetch(UAFFront.ajax,{method:'POST',credentials:'same-origin',body:d}).then(r=>r.json()).then(r=>{m.textContent=r.success?(r.data.message||t('Sent','Надіслано')):(r.data&&r.data.message||t('Could not send','Не вдалося надіслати'));if(r.success)f.reset()}).catch(()=>m.textContent=t('Connection error','Помилка з’єднання')).finally(()=>b.disabled=false);
 });
-document.addEventListener('input',function(e){if(!e.target.matches('[data-uaf-phone]'))return;let v=e.target.value.replace(/[^\d+]/g,'');if(v.startsWith('0'))v='+38'+v;if(v&&!v.startsWith('+'))v='+'+v;e.target.value=v;});
+function applyPhoneMask(input){
+ const mask=input.getAttribute('data-uaf-phone-mask')||'+38 (099) 999-99-99';
+ const digits=(input.value.match(/\\d/g)||[]).join('');
+ let out='',index=0;
+ for(let i=0;i<mask.length;i++){
+  if(mask[i]==='9'){if(index>=digits.length)break;out+=digits[index++];}
+  else if(index<digits.length||i===0)out+=mask[i];
+ }
+ input.value=out;
+}
+document.addEventListener('input',function(e){if(e.target.matches('[data-uaf-phone]'))applyPhoneMask(e.target);});
+document.addEventListener('focus',function(e){if(e.target.matches('[data-uaf-phone]')&&!e.target.value){const mask=e.target.getAttribute('data-uaf-phone-mask')||'';const first=mask.indexOf('9');if(first>0)e.target.value=mask.slice(0,first);}},true);
 document.addEventListener('click',function(e){const a=e.target.closest('[data-contact]');if(!a)return;e.preventDefault();const box=a.closest('.uaf-item'),input=box&&box.querySelector('input');if(!input||!input.value)return;const num=input.value.replace(/[^\d+]/g,'');a.href=a.dataset.contact==='viber'?'viber://chat?number='+encodeURIComponent(num):'https://t.me/'+encodeURIComponent(num.replace(/^\+/,''));window.open(a.href,'_blank','noopener');});
 })();
