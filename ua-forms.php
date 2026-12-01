@@ -341,11 +341,12 @@ final class UA_Forms {
   if(!$subscribers){array_shift($queue);update_option('uaf_subscription_queue',$queue,false);delete_option('uaf_subscription_offset');if($queue)wp_schedule_single_event(time()+10,'uaf_send_digest');return;}
   $title=get_the_title($post);$excerpt=wp_trim_words(wp_strip_all_tags(strip_shortcodes($post->post_excerpt?:$post->post_content)),45,'…');
   $body=$title."\n\n".$excerpt."\n\n".$this->message('Read more:','Читати далі:')."\n".get_permalink($post);
-  foreach($subscribers as $subscriber){if((int)get_post_meta($subscriber->ID,'_uaf_last_sent_post',true)===$post_id)continue;$email=sanitize_email(get_post_meta($subscriber->ID,'_uaf_sub_email',true));if(!is_email($email))continue;
+  $mail_failed=false;foreach($subscribers as $subscriber){if(get_post_meta($subscriber->ID,'_uaf_sub_status',true)!=='active'||(int)get_post_meta($subscriber->ID,'_uaf_last_sent_post',true)===$post_id)continue;$email=sanitize_email(get_post_meta($subscriber->ID,'_uaf_sub_email',true));if(!is_email($email))continue;
    $token=hash_hmac('sha256','uaf_unsubscribe_'.$subscriber->ID,wp_salt('auth'));$url=add_query_arg(['uaf_unsubscribe'=>$token,'uaf_subscriber'=>$subscriber->ID],home_url('/'));
    $mail_body=$body."\n\n".$this->message('Unsubscribe:','Відписатися:')."\n".$url;
-   if(wp_mail($email,$title,$mail_body,['Content-Type: text/plain; charset=UTF-8']))update_post_meta($subscriber->ID,'_uaf_last_sent_post',$post_id);
+   if(wp_mail($email,$title,$mail_body,['Content-Type: text/plain; charset=UTF-8']))update_post_meta($subscriber->ID,'_uaf_last_sent_post',$post_id);else $mail_failed=true;
   }
+  if($mail_failed){wp_schedule_single_event(time()+60,'uaf_send_digest');return;}
   update_option('uaf_subscription_offset',$offset+count($subscribers),false);wp_schedule_single_event(time()+15,'uaf_send_digest');
  }
  public function subscribers(){
@@ -357,7 +358,7 @@ final class UA_Forms {
  public function submit(){
   check_ajax_referer('uaf_submit','uaf_nonce');
   $captcha=base64_decode(sanitize_text_field(wp_unslash($_POST['uaf_captcha_token']??'')),true);$parts=$captcha?explode('|',$captcha,2):array();$nums=isset($parts[0])?explode(':',$parts[0],2):array();$answer=absint($_POST['uaf_captcha_answer']??-1);if(count($parts)!==2||count($nums)!==2||!hash_equals(hash_hmac('sha256',$parts[0],wp_salt('auth')),$parts[1])||$answer!==((int)$nums[0]+(int)$nums[1]))wp_send_json_error(['message'=>$this->message('Security check failed. Please try again.','Перевірку безпеки не пройдено. Спробуйте ще раз.')]);
-  $id=absint($_POST['form_id']??0);$schema=$this->schema($id);if(!$schema)wp_send_json_error(['message'=>$this->message('Invalid form.','Некоректна форма.')]);
+  $id=absint($_POST['form_id']??0);$form=get_post($id);$schema=$this->schema($id);if(!$form||$form->post_type!==self::FORM||$form->post_status!=='publish'||!$schema)wp_send_json_error(['message'=>$this->message('Invalid form.','Некоректна форма.')]);
   if(!empty($_POST['uaf_company']))wp_send_json_error(['message'=>$this->message('Spam blocked.','Надсилання заблоковано як спам.')]);
   $started=absint($_POST['uaf_started']??0);if(!$started||time()-$started<3)wp_send_json_error(['message'=>$this->message('Please wait and try again.','Зачекайте та спробуйте ще раз.')]);
   $ip=$_SERVER['REMOTE_ADDR']??'unknown';$rk='uaf_rl_'.md5($ip.'|'.$id);$hits=(int)get_transient($rk);if($hits>=5)wp_send_json_error(['message'=>$this->message('Too many requests. Try again later.','Забагато запитів. Спробуйте пізніше.')]);set_transient($rk,$hits+1,HOUR_IN_SECONDS);
