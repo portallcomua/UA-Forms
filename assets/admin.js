@@ -85,6 +85,7 @@ $(document).on('click','#p-image-select',function(e){e.preventDefault();if(!wind
 $(document).on('click','.uaf-palette-item',function(){addField($(this).data('type'));});
 $('#uaf-palette .uaf-palette-item').draggable({helper:'clone',appendTo:'body',zIndex:100000,revert:'invalid'});
 $('#uaf-fields').droppable({accept:'.uaf-palette-item',greedy:true,drop:function(e,ui){addField(ui.draggable.data('type'));}});
+$(document).on('click','.uaf-palette-help',function(e){e.preventDefault();e.stopPropagation();const tip=$(this).attr('title');if(tip)alert(tip);});
 $(document).on('click','.uaf-field-card',function(e){if($(e.target).closest('.uaf-del,.uaf-help,.ui-resizable-handle').length)return;selected=$(this).data('key');render();props();});
 $(document).on('click','.uaf-help',function(e){e.stopPropagation();const text=$(this).attr('title');$(this).closest('.uaf-field-card').toggleClass('show-help');let $tip=$(this).siblings('.uaf-inline-help');if(!$tip.length)$tip=$('<span class="uaf-inline-help"></span>').insertAfter(this);$tip.text(text).toggle();});
 $(document).on('click','.uaf-del',function(e){e.stopPropagation();const k=$(this).closest('.uaf-field-card').data('key');fields=fields.filter(f=>f.key!==k);if(selected===k)selected=null;render();props();});
