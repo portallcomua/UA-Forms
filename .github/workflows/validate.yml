@@ -12,12 +12,15 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ['7.4', '8.1', '8.3']
     steps:
       - uses: actions/checkout@v4
       - name: Set up PHP
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.2'
+          php-version: ${{ matrix.php }}
           tools: none
       - name: Check PHP syntax
         run: |
@@ -28,6 +31,20 @@ jobs:
           node --check assets/admin.js
           node --check assets/front.js
           node --check assets/block.js
-      - name: Validate update manifest
+          node --check scripts/build-wporg.js
+      - name: Validate versions and updater manifest
         run: |
-          node -e "const m=require('./update.json'); if(!/^\\d+\\.\\d+\\.\\d+$/.test(m.version)||!m.package.includes('/releases/latest/download/ua-forms.zip')) process.exit(1);"
+          node - <<'NODE'
+          const fs = require('fs');
+          const php = fs.readFileSync('ua-forms.php', 'utf8');
+          const readme = fs.readFileSync('readme.txt', 'utf8');
+          const proReadme = fs.readFileSync('readme-pro.txt', 'utf8');
+          const manifest = JSON.parse(fs.readFileSync('update.json', 'utf8'));
+          const version = (php.match(/Version:\\s*([0-9.]+)/) || [])[1];
+          const constant = (php.match(/UAF_VERSION','([0-9.]+)'/) || [])[1];
+          const stable = (readme.match(/Stable tag:\\s*([0-9.]+)/i) || [])[1];
+          const proVersion = (proReadme.match(/Version:\\s*([0-9.]+)/i) || [])[1];
+          if (!version || version !== constant || version !== stable || version !== proVersion) throw new Error('Plugin, Free readme and Pro readme versions must match');
+          if (!/^\\d+\\.\\d+\\.\\d+$/.test(manifest.version)) throw new Error('Invalid update manifest version');
+          if (!/^https:\\/\\/github\\.com\\/portallcomua\\/UA-Forms\\/releases\\/latest\\/download\\/ua-forms(-pro)?\\.zip$/.test(manifest.package)) throw new Error('Invalid permanent release package URL');
+          NODE
