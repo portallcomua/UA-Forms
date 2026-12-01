@@ -1,4 +1,4 @@
-name: Build and publish UA Forms release
+name: Build and publish UA Forms Free and Pro packages
 
 on:
   push:
@@ -24,45 +24,67 @@ jobs:
         run: |
           TAG="${GITHUB_REF_NAME#v}"
           FILE_VERSION="$(grep -m1 'Version:' ua-forms.php | sed 's/.*Version: *//' | tr -d '[:space:]')"
-          if [ "$TAG" != "$FILE_VERSION" ]; then
-            echo "Tag $TAG does not match plugin header $FILE_VERSION"
+          CONST_VERSION="$(grep -m1 "define('UAF_VERSION'" ua-forms.php | sed "s/.*,'//;s/').*//")"
+          if [ "$TAG" != "$FILE_VERSION" ] || [ "$TAG" != "$CONST_VERSION" ]; then
+            echo "Tag $TAG must match plugin header ($FILE_VERSION) and UAF_VERSION ($CONST_VERSION)"
             exit 1
           fi
           echo "version=$TAG" >> "$GITHUB_OUTPUT"
 
-      - name: PHP syntax check
+      - name: Validate PHP and JavaScript
         run: |
           php -l ua-forms.php
           find includes -name '*.php' -print0 | xargs -0 -r -n1 php -l
+          node --check assets/admin.js
+          node --check assets/front.js
+          node --check assets/block.js
+          node -e "JSON.parse(require('fs').readFileSync('update.json','utf8'))"
 
-      - name: Build installable ZIP
+      - name: Build Pro package
         run: |
-          mkdir -p package/ua-forms
-          cp ua-forms.php readme.txt package/ua-forms/
-          cp -R assets includes package/ua-forms/
-          if [ -d languages ]; then cp -R languages package/ua-forms/; fi
-          cd package
-          zip -qr ../ua-forms.zip ua-forms
-          cd ..
+          mkdir -p build/pro/ua-forms
+          cp ua-forms.php readme.txt build/pro/ua-forms/
+          cp -R assets includes build/pro/ua-forms/
+          if [ -d languages ]; then cp -R languages build/pro/ua-forms/; fi
+          cd build/pro
+          zip -qr ../../ua-forms-pro.zip ua-forms
+          cd ../..
+
+      - name: Build WordPress.org Free package
+        run: |
+          mkdir -p build/wporg/ua-forms
+          cp ua-forms.php readme.txt build/wporg/ua-forms/
+          cp -R assets build/wporg/ua-forms/
+          if [ -d includes ]; then cp -R includes build/wporg/ua-forms/; fi
+          rm -f build/wporg/ua-forms/includes/class-uaf-github-updater.php
+          if [ -d languages ]; then cp -R languages build/wporg/ua-forms/; fi
+          cd build/wporg
+          zip -qr ../../ua-forms.zip ua-forms
+          cd ../..
+          echo "=== WordPress.org package ==="
           unzip -l ua-forms.zip
+          echo "=== Pro package ==="
+          unzip -l ua-forms-pro.zip
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           name: UA Forms ${{ steps.version.outputs.version }}
           generate_release_notes: true
-          files: ua-forms.zip
+          files: |
+            ua-forms-pro.zip
+            ua-forms.zip
 
-      - name: Update stable update manifest on main
+      - name: Update Pro updater manifest on main
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
         run: |
           git fetch origin main
           git checkout -B main origin/main
-          node -e "const fs=require('fs');const p='update.json';const d=JSON.parse(fs.readFileSync(p,'utf8'));d.version=process.env.RELEASE_VERSION;d.package='https://github.com/portallcomua/UA-Forms/releases/latest/download/ua-forms.zip';d.requires='6.0';d.requires_php='7.4';d.tested='6.8';d.changelog='See the release notes for this version.';fs.writeFileSync(p,JSON.stringify(d,null,2)+'\\n');"
+          node -e "const fs=require('fs');const p='update.json';const d=JSON.parse(fs.readFileSync(p,'utf8'));d.version=process.env.RELEASE_VERSION;d.package='https://github.com/portallcomua/UA-Forms/releases/latest/download/ua-forms-pro.zip';d.requires='6.0';d.requires_php='7.4';d.tested=d.tested||'6.8';d.changelog='See the release notes for this version.';fs.writeFileSync(p,JSON.stringify(d,null,2)+'\\n');"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add update.json
-          git commit -m "Update plugin update manifest to ${RELEASE_VERSION}" || exit 0
+          git commit -m "Update Pro updater manifest to ${RELEASE_VERSION}" || exit 0
           git push origin main
