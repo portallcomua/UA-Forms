@@ -42,8 +42,7 @@ final class UA_Forms {
   add_action('admin_post_uaf_refresh_price',[$this,'refresh_price']);
   add_action('uapm_pro_access_changed',[$this,'uapm_access_changed'],10,5);
   add_filter('plugin_action_links_'.plugin_basename(__FILE__),[$this,'action_links']);
-  require_once UAF_PATH.'includes/class-uaf-github-updater.php';
-  UAF_GitHub_Updater::instance();
+  if(file_exists(UAF_PATH.'includes/class-uaf-github-updater.php')){require_once UAF_PATH.'includes/class-uaf-github-updater.php';if(class_exists('UAF_GitHub_Updater'))UAF_GitHub_Updater::instance();}
  }
  public function types(){
   register_post_type(self::FORM,['labels'=>['name'=>'UA Forms','singular_name'=>'Form'],'public'=>false,'show_ui'=>false,'supports'=>['title']]);
@@ -215,7 +214,7 @@ final class UA_Forms {
  public function builder(){
   if(!current_user_can('manage_options'))return;
   $id=absint($_GET['form']??0);$post=$id?get_post($id):null;$schema=$id?$this->schema($id):[];
-  if(!empty($_GET['uaf_preview'])&&$post&&$post->post_type===self::FORM){echo '<div class="wrap"><h1>'.esc_html($post->post_title).' — '.esc_html($this->message('Preview','Попередній перегляд')).'</h1><p><a class="button" href="'.esc_url(admin_url('admin.php?page=ua-forms&form='.$id)).'">'.esc_html($this->message('Back to builder','Повернутися до конструктора')).'</a></p>';echo do_shortcode('[ua_form id="'.$id.'"]');echo '</div>';return;}
+  if(!empty($_GET['uaf_preview'])&&$post&&$post->post_type===self::FORM){$this->front_register();echo '<div class="wrap"><h1>'.esc_html($post->post_title).' — '.esc_html($this->message('Preview','Попередній перегляд')).'</h1><p><a class="button" href="'.esc_url(admin_url('admin.php?page=ua-forms&form='.$id)).'">'.esc_html($this->message('Back to builder','Повернутися до конструктора')).'</a></p>';echo do_shortcode('[ua_form id="'.$id.'"]');echo '</div>';return;}
   ob_start();
   $templates=get_posts(['post_type'=>self::TEMPLATE,'numberposts'=>-1,'post_status'=>'publish']);
   ?>
