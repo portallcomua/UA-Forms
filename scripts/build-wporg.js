@@ -86,6 +86,9 @@ write(path.join(output, 'assets', 'admin.js'), admin);
 
 let front = read(path.join(root, 'assets', 'front.js'));
 front = replaceRegex(front, /function parseMath\([\s\S]*?(?=document\.addEventListener\('submit')/, '', 'Pro calculator and multi-page front-end code');
+if (/\$this->is_pro\(|calculate_formula|data-uaf-calculator|data-page-break|upb_register_service|UAPM\\PayBox/.test(php)) fail('Pro entitlement/payment code remained in the Free PHP build');
+if (/calculator|pagebreak|UAFAdmin\.isPro/.test(admin)) fail('Pro field code remained in the Free builder script');
+if (/function parseMath|setupWizard|setupCalculator|data-uaf-calculator/.test(front)) fail('Pro front-end code remained in the Free script');
 write(path.join(output, 'assets', 'front.js'), front);
 
 for (const file of ['admin.css', 'front.css', 'block.js']) {
