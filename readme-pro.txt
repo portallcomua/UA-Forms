@@ -20,6 +20,10 @@ UA Forms Pro includes all Free form builder features, plus:
 
 The Pro package is intended for manual installation or distribution through UAServer. It is not the WordPress.org directory package.
 
+== Data and external services ==
+
+When UA Project Manager / Pay Box is active, UA Forms Pro checks the configured Pro entitlement using the WordPress site domain and the selected administrator account. Freemius pricing and hosted checkout are handled by Pay Box using the credentials configured there. Form entries and subscriber addresses remain in the site's WordPress database; form notifications are sent through the site's wp_mail() transport.
+
 == Installation ==
 
 1. Install or update UA Forms Pro by uploading the Pro ZIP in WordPress > Plugins > Add New > Upload Plugin.
