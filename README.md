@@ -36,7 +36,7 @@ Use the **Subscribe to new posts / Підписка на нові записи**
 
 ## Free and Pro
 - Free includes the visual builder, standard fields, templates, submissions, email notifications and spam protection.
-- Pro adds calculator fields and multi-page forms, and removes the Free hostname restriction.
+- Pro adds calculator fields and multi-page forms. The WordPress.org Free build has no hostname or license restriction; Pro entitlement checks are included only in the separate Pro package.
 - UA Forms registers the `ua-forms` service in **UA Project Manager → Pay Box → Services**. Product ID, plan ID, Freemius credentials, checkout and signed webhook handling remain centralized in Pay Box; no Freemius SDK or payment secrets are bundled in UA Forms.
 - Pro status is checked through the public UA Pay Box API. Price display uses Pay Box's cached Freemius price and UAH conversion.
 - The WordPress.org Free ZIP is built from a separate source transformation: Pro calculator/multi-page code, license checks, Pay Box checkout code and the self-hosted updater are removed. The Free edition does not restrict its included features behind payment. The Pro ZIP includes those Pro features and the GitHub Releases updater.
