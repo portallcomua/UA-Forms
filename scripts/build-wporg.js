@@ -42,7 +42,7 @@ php = php.replace("elseif($t==='calculator'&&$this->is_pro())echo '<input type=\
 php = replaceRegex(
   php,
   /if\(\$t==='calculator'\)\{if\(!\$this->is_pro\(\)\)wp_send_json_error\(\['message'=>\$this->message\('Pro access required\.'[\s\S]*?\$v=\(string\)min\(\(float\)\$f\['max'\],max\(\(float\)\$f\['min'\],\$calculated\)\);\}elseif\(is_array\(\$v\)\)/,
-  'if(is_array($v)',
+  'if(is_array($v))',
   'calculator submission branch'
 );
 php = replaceRegex(
