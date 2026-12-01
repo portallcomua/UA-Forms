@@ -9,7 +9,7 @@
 - Moved email subscription to the end of the palette and clarified its double opt-in / new-post notification workflow.
 - Validated that public submissions target a published UA Forms record.
 - Retried newsletter batches when mail delivery fails instead of advancing past failed recipients.
-- Added separate Free/WordPress.org and Pro archives; the WordPress.org package omits the self-hosted GitHub updater.
+- Added separate Free/WordPress.org and Pro archives. The WordPress.org build removes Pro-only calculator/multi-page code, Pay Box license/checkout integration, GitHub updater and the Free hostname lock.
 - Added CI checks for PHP/JavaScript syntax and integrity checks for both generated archives.
 
 ## 1.0.3 — email subscriptions
