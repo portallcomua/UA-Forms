@@ -95,11 +95,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
         run: |
-          git fetch origin main
-          git checkout -B main origin/main
-          node -e "const fs=require('fs');const p='update.json';const d=JSON.parse(fs.readFileSync(p,'utf8'));d.version=process.env.RELEASE_VERSION;d.package='https://github.com/portallcomua/UA-Forms/releases/latest/download/ua-forms-pro.zip';d.requires='6.0';d.requires_php='7.4';d.tested=d.tested||'6.8';d.changelog='See the release notes for this version.';fs.writeFileSync(p,JSON.stringify(d,null,2)+'\\n');"
+          set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add update.json
-          git commit -m "Update Pro updater manifest to ${RELEASE_VERSION}" || exit 0
-          git push origin main
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git checkout -B main origin/main
+            node -e "const fs=require('fs');const p='update.json';const d=JSON.parse(fs.readFileSync(p,'utf8'));d.version=process.env.RELEASE_VERSION;d.package='https://github.com/portallcomua/UA-Forms/releases/latest/download/ua-forms-pro.zip';d.requires='6.0';d.requires_php='7.4';d.tested=d.tested||'6.8';d.changelog='See the release notes for this version.';fs.writeFileSync(p,JSON.stringify(d,null,2)+'\\n');"
+            git add update.json
+            git commit -m "Update Pro updater manifest to ${RELEASE_VERSION}" || exit 0
+            if git push origin main; then exit 0; fi
+            sleep 2
+          done
+          echo "Could not update updater manifest after 5 synchronized attempts." >&2
+          exit 1
