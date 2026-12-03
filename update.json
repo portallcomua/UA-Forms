@@ -1,8 +1,8 @@
 {
-  "version": "1.0.3",
-  "package": "https://github.com/portallcomua/UA-Forms/releases/latest/download/ua-forms.zip",
+  "version": "1.1.1",
+  "package": "https://github.com/portallcomua/UA-Forms/releases/latest/download/ua-forms-pro.zip",
   "requires": "6.0",
   "requires_php": "7.4",
   "tested": "6.8",
-  "changelog": "Email subscriptions and double opt-in confirmation."
+  "changelog": "See the release notes for this version."
 }
