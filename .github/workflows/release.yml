@@ -71,6 +71,9 @@ jobs:
           zip -qr ../../ua-forms.zip ua-forms
           cd ../..
           echo "=== WordPress.org package ==="
+          unzip -t ua-forms.zip
+          unzip -t ua-forms-pro.zip
+          echo "=== WordPress.org package ==="
           unzip -l ua-forms.zip
           echo "=== Pro package ==="
           unzip -l ua-forms-pro.zip
