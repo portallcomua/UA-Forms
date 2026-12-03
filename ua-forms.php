@@ -377,9 +377,9 @@ final class UA_Forms {
   wp_send_json_success(['message'=>$this->message('Thank you! Your message has been sent.','Дякуємо! Ваше повідомлення надіслано.')]);
  }
  public function settings(){
-  if(!current_user_can('manage_options'))return;ob_start();$s=$this->settings_data();$price=$this->get_price();$pro=$this->is_pro();?>
+  if(!current_user_can('manage_options'))return;ob_start();$s=$this->settings_data();$price=$this->get_price();$pro=$this->is_pro();$privat_url=$this->privat_checkout_url();?>
   <div class="wrap uaf-admin"><h1>UA Forms — Settings</h1><form method="post" action="<?php echo esc_url(admin_url('admin-post.php'));?>"><?php wp_nonce_field('uaf_settings');?><input type="hidden" name="action" value="uaf_settings"><h2>Email delivery</h2><table class="form-table"><tr><th>Notification email</th><td><input class="regular-text" type="email" name="email" value="<?php echo esc_attr($s['email']);?>" required><p class="description">Uses WordPress wp_mail(). No additional form plugin or mail API is required. Actual delivery depends on your hosting mail service.</p></td></tr></table><h2>UA Project Manager / Freemius</h2><div class="notice notice-info inline"><p>Оплата, ціна, Product ID, Plan ID та ключі Freemius налаштовуються централізовано в <b>UA Project Manager → Pay Box → Послуги → UA Forms</b>. SDK та дублювання платіжних налаштувань у цьому плагіні не потрібні. Підписані Freemius webhooks і перевірку Pro-ліцензії виконує Pay Box.</p></div><p><button class="button button-primary">Save settings</button></p></form>
-  <hr><h2>Plan and upgrade</h2><div class="uaf-pro-card"><h3><?php echo $pro?'UA Forms Pro active':'UA Forms Free';?></h3><p>Free: visual form builder, reusable templates, email notifications, contact fields and spam protection. Free target policy: one production website plus localhost. Central activation across separate WordPress installations is not connected yet; the current hostname lock is local to this installation.</p><p>Pro: unlimited websites, calculator fields and multi-page forms.</p><p><b>Price:</b> <?php echo $price?esc_html($this->format_price($price)):'Not synced — configure the UA Forms service in UA Project Manager → Pay Box → Services.';?></p><a class="button button-primary" href="<?php echo esc_url($this->upgrade_url());?>" target="_blank" rel="noopener">Upgrade to Pro</a> <a class="button" href="<?php echo esc_url(wp_nonce_url(admin_url('admin-post.php?action=uaf_refresh_price'),'uaf_refresh_price'));?>">Refresh price</a></div></div><?php
+  <hr><h2>Plan and upgrade</h2><div class="uaf-pro-card"><h3><?php echo $pro?'UA Forms Pro active':'UA Forms Free';?></h3><p>Free: visual form builder, reusable templates, email notifications, contact fields and spam protection. Free target policy: one production website plus localhost. Central activation across separate WordPress installations is not connected yet; the current hostname lock is local to this installation.</p><p>Pro: unlimited websites, calculator fields and multi-page forms.</p><p><b>Price:</b> <?php echo $price?esc_html($this->format_price($price)):'Not synced — configure the UA Forms service in UA Project Manager → Pay Box → Services.';?></p><a class="button button-primary" href="<?php echo esc_url($this->upgrade_url());?>" target="_blank" rel="noopener">Upgrade to Pro — Freemius</a> <?php if($privat_url): ?><a class="button" href="<?php echo esc_url($privat_url);?>" target="_blank" rel="noopener noreferrer">Pay via Privat Konvert</a><?php endif; ?> <a class="button" href="<?php echo esc_url(wp_nonce_url(admin_url('admin-post.php?action=uaf_refresh_price'),'uaf_refresh_price'));?>">Refresh price</a></div></div><?php
   echo $this->translate_output(ob_get_clean());
  }
  public function save_settings(){
@@ -402,6 +402,18 @@ final class UA_Forms {
   $service=$this->paybox_service();
   if($service&&class_exists('UAPM\PayBox\UPB_Freemius'))return \UAPM\PayBox\UPB_Freemius::checkout_url($service);
   return 'https://uaserver.pp.ua/';
+ }
+ private function privat_checkout_url(){
+  $service=$this->paybox_service();
+  if(is_array($service)){
+   if(!empty($service['privat_konvert_enabled'])&&!empty($service['privat_konvert_url']))return esc_url_raw($service['privat_konvert_url']);
+   if(!empty($service['privat_enabled'])&&!empty($service['privat_url']))return esc_url_raw($service['privat_url']);
+  }
+  if(is_object($service)){
+   if(!empty($service->privat_konvert_enabled)&&!empty($service->privat_konvert_url))return esc_url_raw($service->privat_konvert_url);
+   if(!empty($service->privat_enabled)&&!empty($service->privat_url))return esc_url_raw($service->privat_url);
+  }
+  return '';
  }
  public function refresh_price(){
   if(!current_user_can('manage_options'))wp_die('Forbidden');
