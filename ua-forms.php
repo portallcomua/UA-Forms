@@ -3,7 +3,7 @@
  * Plugin Name: UA Forms
  * Plugin URI: https://uaserver.pp.ua/
  * Description: Visual form builder, reusable templates, secure submissions and Pro features.
- * Version: 1.1.3
+ * Version: 1.1.4
  * Author: UAServer
  * Author URI: https://uaserver.pp.ua/
  * Text Domain: ua-forms
@@ -14,7 +14,7 @@
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  */
 if (!defined('ABSPATH')) exit;
-define('UAF_VERSION','1.1.3');
+define('UAF_VERSION','1.1.4');
 define('UAF_FILE',__FILE__);
 define('UAF_PATH',plugin_dir_path(__FILE__));
 define('UAF_URL',plugin_dir_url(__FILE__));
@@ -139,7 +139,7 @@ final class UA_Forms {
   $map=[
    'Free activation hostname does not match this installation.'=>'Адреса Free-активації не відповідає цій інсталяції.',
    'This local check does not centrally register separate WordPress installations.'=>'Ця локальна перевірка не реєструє окремі інсталяції WordPress у центральній системі.',
-   'Upgrade to Pro'=>'Перейти на PRO',
+   'Upgrade to Pro'=>'Перейти на PRO','Pay via Privat Konvert'=>'Оплатити через Приват Конверт',
    'Form name'=>'Назва форми','New form'=>'Нова форма','Save form'=>'Зберегти форму','Save as template'=>'Зберегти як шаблон',
    'Fields'=>'Поля','Drag fields to the canvas.'=>'Перетягніть поля на робочу область.','Text area'=>'Багаторядковий текст',
    'Rich text'=>'Форматований текст','Website'=>'Вебсайт','Radio'=>'Перемикачі','Dropdown'=>'Випадаючий список',
