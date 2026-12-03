@@ -4,5 +4,5 @@
   "requires": "6.0",
   "requires_php": "7.4",
   "tested": "6.8",
-  "changelog": "See the release notes for this version."
+  "changelog": "Privat Konvert checkout through UA Project Manager / Pay Box."
 }
