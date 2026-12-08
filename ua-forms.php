@@ -31,8 +31,14 @@ require_once UAF_PATH . 'includes/class-uaf-widget.php';
 
 require_once UAF_PATH . 'includes/class-uaf-admin.php';
 require_once UAF_PATH . 'includes/class-uaf-admin-promo.php';
+if (file_exists(UAF_PATH . 'includes/class-uaf-paybox.php')) {
+    require_once UAF_PATH . 'includes/class-uaf-paybox.php';
+}
 
 add_action('plugins_loaded', function() {
+    if (class_exists('UAF_PayBox')) {
+        UAF_PayBox::boot();
+    }
     UAF_Subscriptions::boot();
     UA_Forms::instance();
 });
