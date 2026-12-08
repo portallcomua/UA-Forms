@@ -85,6 +85,15 @@ update_post_meta($form_id, '_uaf_schema', UAF_Schema::normalize($contact_schema)
 update_post_meta($form_id, '_uaf_form_settings', UAF_Mailer::sanitize_settings(array()));
 $rendered = do_shortcode('[ua_form id="' . (int) $form_id . '"]');
 uaf_test_assert(strpos($rendered, '<form') !== false && strpos($rendered, 'uaf_fields[name]') !== false, 'The ua_form shortcode renders a working form.');
+$block_rendered = UAF_Widget::render_block(array('formId' => (int) $form_id));
+uaf_test_assert(strpos($block_rendered, '<form') !== false, 'The Gutenberg block renders the selected form.');
+$widget = new UA_Forms_Widget();
+ob_start();
+$widget->widget(array('before_widget' => '', 'after_widget' => ''), array('form_id' => (int) $form_id));
+$widget_rendered = ob_get_clean();
+uaf_test_assert(strpos($widget_rendered, '<form') !== false, 'The classic WordPress widget renders the selected form.');
+global $wp_widget_factory;
+uaf_test_assert(isset($wp_widget_factory->widgets['UA_Forms_Widget']), 'The classic widget is registered with WordPress.');
 
 update_option('uaf_settings', array(
     'email' => get_option('admin_email'),
