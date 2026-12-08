@@ -209,7 +209,7 @@ function saveForm(){
   const url=new URL(window.location.href);url.searchParams.set('form',r.data.id);url.searchParams.delete('use_template');history.replaceState({},'',url.toString());
   let $row=$('#uaf-forms-list').find('tr[data-form-id="'+r.data.id+'"]');
   if(!$row.length){$row=$('<tr data-form-id="'+r.data.id+'"><td class="uaf-list-name"></td><td><code class="uaf-list-shortcode"></code></td><td><a class="uaf-list-edit"></a></td></tr>');$('#uaf-forms-list').prepend($row);}
-  $row.find('.uaf-list-name').text($('#uaf-title').val());$row.find('.uaf-list-shortcode').text(r.data.shortcode);$row.find('.uaf-list-edit').attr('href',url.toString()).text(tr('Edit','Редагувати'));
+  $row.find('.uaf-list-name').text($('#uaf-title').val());$row.find('.uaf-list-shortcode').text(r.data.shortcode);$row.find('.uaf-copy-shortcode').attr('data-copy-shortcode',r.data.shortcode);$row.find('.uaf-list-edit').attr('href',url.toString()).text(tr('Edit','Редагувати'));
   return r;
  }).catch(e=>{$('#uaf-status').text(e.message||tr('Save failed','Не вдалося зберегти'));throw e;}).always(()=> $button.prop('disabled',false));
 }
@@ -247,6 +247,7 @@ $(document).on('click','.uaf-field-help',function(e){e.stopPropagation();alert($
 $(document).on('click','.uaf-palette-help',function(e){e.stopPropagation();alert($(this).attr('title'));});
 $(document).on('click','.uaf-palette-item',function(){const block=currentBlock();let target=0;for(let c=0;c<block.cells;c++){if(!block.fields.some(f=>Number(f.cell||0)===c)){target=c;break;}}addField($(this).data('type'),block.id,target);});
 $(document).on('click','#uaf-save',function(){saveForm().catch(()=>{});});
+$(document).on('click','.uaf-copy-shortcode',function(){const value=$(this).attr('data-copy-shortcode')||$('#uaf-shortcode').text();if(!value)return;if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(value).then(()=>$('#uaf-status').text(tr('Copied','Скопійовано')));}else{window.prompt(tr('Copy shortcode','Скопіюйте шорткод'),value);}});
 $(document).on('click','#uaf-save-template',function(){
  const title=prompt(tr('Template name:','Назва шаблону:'),$('#uaf-title').val());if(!title)return;syncDom();
  $.post(UAFAdmin.ajax,{action:'uaf_template_save',nonce:UAFAdmin.nonce,title,schema:JSON.stringify(schema),settings:JSON.stringify(settings)}).done(r=>{if(r.success)alert(tr('Template saved.','Шаблон збережено.'));else alert(r.data?.message||tr('Could not save template.','Не вдалося зберегти шаблон.'));});
