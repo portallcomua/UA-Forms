@@ -32,7 +32,7 @@ Core form construction, calculator fields and multi-page forms do not require a 
 
 == Updates ==
 
-The Pro package checks the static update manifest and downloads the permanent latest-release asset:
+The Pro package checks the static update manifest and downloads the permanent latest-release asset. GitHub Pro updates are available while an active Pay Box Pro entitlement matches the purchaser email and this site's domain. The plugin checks that entitlement through the UA Project Manager REST API; it does not store Freemius license secrets.
 
 https://github.com/portallcomua/UA-Forms/releases/latest/download/ua-forms-pro.zip
 
