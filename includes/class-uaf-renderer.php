@@ -91,7 +91,8 @@ final class UAF_Renderer {
      * @param array $block Normalized block.
      */
     private static function render_block($block) {
-        $cells = min(4, max(1, absint($block['cells'] ?? 1)));
+        $legacy_layout = !empty($block['legacy_layout']);
+        $cells = $legacy_layout ? 1 : min(4, max(1, absint($block['cells'] ?? 1)));
         $columns = 'repeat(' . $cells . ', minmax(0, 1fr))';
         if ($cells === 2 && ($block['ratio'] ?? '') === '33/67') {
             $columns = '33fr 67fr';
@@ -103,10 +104,10 @@ final class UAF_Renderer {
             echo '<h3 class="uaf-block-title">' . esc_html($block['title']) . '</h3>';
         }
         for ($cell = 0; $cell < $cells; $cell++) {
-            echo '<div class="uaf-cell" data-cell="' . (int) $cell . '">';
+            echo '<div class="uaf-cell' . ($legacy_layout ? ' uaf-cell-legacy' : '') . '" data-cell="' . (int) $cell . '">';
             foreach ((array) $block['fields'] as $field) {
                 if ((int) ($field['cell'] ?? 0) === $cell) {
-                    self::render_field($field);
+                    self::render_field($field, $legacy_layout);
                 }
             }
             echo '</div>';
@@ -119,7 +120,7 @@ final class UAF_Renderer {
      *
      * @param array $field Normalized field.
      */
-    private static function render_field($field) {
+    private static function render_field($field, $legacy_layout = false) {
         $type = sanitize_key($field['type'] ?? 'text');
         $key = sanitize_key($field['key'] ?? '');
         $name = 'uaf_fields[' . $key . ']';
@@ -157,7 +158,7 @@ final class UAF_Renderer {
             return;
         }
 
-        echo '<div class="uaf-item uaf-field uaf-field-' . esc_attr($type) . '">';
+        echo '<div class="uaf-item uaf-field uaf-field-' . esc_attr($type) . '"' . ($legacy_layout ? ' style="width:calc(' . min(100, max(10, absint($field['width'] ?? 100))) . '% - 12px)"' : '') . '>';
         echo '<label for="uaf-' . esc_attr($key) . '">' . esc_html($label);
         if ($required) {
             echo ' <span class="uaf-required">*</span>';
