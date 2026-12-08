@@ -104,6 +104,57 @@ $uapm_missing = UAF_Integrations::check_dependencies(array(
 ));
 uaf_test_assert(!empty(array_filter($uapm_missing, function($item) { return $item['key'] === 'uapm'; })), 'UA Project Manager dependency is reported when missing.');
 
+$product_form_id = wp_insert_post(array(
+    'post_type' => 'uaf_form',
+    'post_status' => 'publish',
+    'post_title' => 'UA Forms missing dependency test',
+), true);
+update_post_meta($product_form_id, '_uaf_schema', UAF_Schema::normalize(array(
+    'version' => 2,
+    'blocks' => array(array('id' => 'b', 'cells' => 1, 'fields' => array(array('key' => 'subscription', 'type' => 'subscription', 'label' => 'Email', 'required' => true)))),
+)));
+update_post_meta($product_form_id, '_uaf_form_settings', UAF_Mailer::sanitize_settings(array(
+    'subscription' => array('post_type' => 'product', 'taxonomy' => 'product_cat', 'term_ids' => array()),
+)));
+wp_set_current_user(0);
+uaf_test_assert(do_shortcode('[ua_form id="' . (int) $product_form_id . '"]') === '', 'Visitors do not see a broken form when an optional dependency is missing.');
+$admin_user = get_user_by('login', 'admin');
+if ($admin_user) {
+    wp_set_current_user((int) $admin_user->ID);
+    $admin_form_notice = do_shortcode('[ua_form id="' . (int) $product_form_id . '"]');
+    uaf_test_assert(strpos($admin_form_notice, 'WooCommerce') !== false, 'Administrators see the missing dependency warning on the front end.');
+    wp_set_current_user(0);
+}
+
+update_post_meta($form_id, '_uaf_form_settings', UAF_Mailer::sanitize_settings(array(
+    'email' => 'forms@example.test',
+    'subject' => 'Request {form_title}',
+    'submit_label' => 'Send request',
+    'success_message' => 'Request received',
+)));
+$form_settings = UAF_Mailer::get_form_settings($form_id);
+uaf_test_assert($form_settings['email'] === 'forms@example.test', 'A form-specific recipient email overrides the global default.');
+uaf_test_assert($form_settings['subject'] === 'Request {form_title}' && $form_settings['submit_label'] === 'Send request' && $form_settings['success_message'] === 'Request received', 'Per-form subject, submit label and success message are preserved.');
+
+$project_filter = function($pre, $args, $url) {
+    if (strpos($url, '/wp-json/uapm/v1/projects') === false) {
+        return $pre;
+    }
+    return array(
+        'headers' => array(),
+        'body' => wp_json_encode(array('success' => true, 'projects' => array(array('id' => 17, 'name' => 'Smoke Test Project', 'slug' => 'smoke-test-project')))),
+        'response' => array('code' => 200, 'message' => 'OK'),
+        'cookies' => array(),
+        'filename' => null,
+    );
+};
+add_filter('pre_http_request', $project_filter, 10, 3);
+update_option('uaf_settings', array('email' => get_option('admin_email'), 'uapm_mode' => 'external', 'uapm_hub_url' => 'https://example.com'));
+$projects = UAF_Integrations::get_projects(true);
+remove_filter('pre_http_request', $project_filter, 10);
+uaf_test_assert(!is_wp_error($projects) && count($projects) === 1 && (int) $projects[0]['id'] === 17, 'External UA Project Manager projects are loaded and normalized from REST.');
+update_option('uaf_settings', array('email' => get_option('admin_email'), 'uapm_mode' => 'local', 'uapm_hub_url' => 'https://example.com'));
+
 $term_a = wp_insert_term('UA Forms Test Category A', 'category');
 $term_b = wp_insert_term('UA Forms Test Category B', 'category');
 uaf_test_assert(!is_wp_error($term_a) && !is_wp_error($term_b), 'Test categories can be created.');
@@ -287,6 +338,7 @@ foreach (array('active', 'pending', 'unsubscribed') as $state) {
 }
 wp_delete_post($post_id, true);
 wp_delete_post($form_id, true);
+wp_delete_post($product_form_id, true);
 wp_delete_post($subscription_form, true);
 foreach ($legacy_ids as $legacy_id) {
     wp_delete_post($legacy_id, true);
