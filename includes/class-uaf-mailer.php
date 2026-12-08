@@ -163,6 +163,72 @@ final class UAF_Mailer {
     }
 
     /**
+     * Safely evaluate a numeric formula without eval().
+     *
+     * @param string $formula Formula with {field_key} references.
+     * @param array  $input Submitted fields.
+     * @return float|WP_Error
+     */
+    private static function calculate_formula($formula, $input) {
+        $expression = preg_replace_callback('/\\{([a-zA-Z0-9_]+)\\}/', function($match) use ($input) {
+            $value = $input[$match[1]] ?? 0;
+            if (is_array($value)) $value = reset($value);
+            return is_numeric($value) ? (string) (float) $value : '0';
+        }, (string) $formula);
+        preg_match_all('/\\d+(?:\\.\\d+)?|[()+\\-*\\/]/', $expression, $matches);
+        $tokens = $matches[0];
+        if (!$tokens || implode('', $tokens) !== preg_replace('/\\s+/', '', $expression)) {
+            return new WP_Error('uaf_formula_invalid', uaf_t('Формула калькулятора некоректна.', 'The calculator formula is invalid.'));
+        }
+        $index = 0;
+        $factor = null;
+        $term = null;
+        $expression_parser = null;
+        $factor = function() use (&$factor, &$term, &$expression_parser, &$tokens, &$index) {
+            $token = $tokens[$index] ?? null;
+            if ($token === null) throw new RuntimeException('Unexpected end');
+            if ($token === '+') { $index++; return $factor(); }
+            if ($token === '-') { $index++; return -$factor(); }
+            if ($token === '(') {
+                $index++;
+                $value = $expression_parser();
+                if (($tokens[$index] ?? null) !== ')') throw new RuntimeException('Missing parenthesis');
+                $index++;
+                return $value;
+            }
+            if (!is_numeric($token)) throw new RuntimeException('Invalid value');
+            $index++;
+            return (float) $token;
+        };
+        $term = function() use (&$factor, &$tokens, &$index) {
+            $value = $factor();
+            while (in_array($tokens[$index] ?? '', array('*','/'), true)) {
+                $operator = $tokens[$index++];
+                $next = $factor();
+                if ($operator === '/' && $next == 0.0) throw new RuntimeException('Division by zero');
+                $value = $operator === '*' ? $value * $next : $value / $next;
+            }
+            return $value;
+        };
+        $expression_parser = function() use (&$term, &$tokens, &$index) {
+            $value = $term();
+            while (in_array($tokens[$index] ?? '', array('+','-'), true)) {
+                $operator = $tokens[$index++];
+                $next = $term();
+                $value = $operator === '+' ? $value + $next : $value - $next;
+            }
+            return $value;
+        };
+        try {
+            $result = $expression_parser();
+            if ($index !== count($tokens) || !is_finite($result)) throw new RuntimeException('Invalid result');
+            return $result;
+        } catch (Throwable $error) {
+            return new WP_Error('uaf_formula_invalid', uaf_t('Не вдалося обчислити значення калькулятора.', 'The calculator value could not be calculated.'));
+        }
+    }
+
+    /**
      * Validate and process one front-end form submission.
      */
     public static function handle_submission() {
@@ -256,7 +322,11 @@ final class UAF_Mailer {
                     $value = sanitize_email((string) $value);
                 } elseif ($type === 'url') {
                     $value = esc_url_raw((string) $value);
-                } elseif ($type === 'number' || $type === 'calculator') {
+                } elseif ($type === 'calculator') {
+                    $calculated = self::calculate_formula($field['formula'] ?? '', $input);
+                    if (is_wp_error($calculated)) wp_send_json_error(array('message' => $calculated->get_error_message()));
+                    $value = (string) min((float) ($field['max'] ?? 100000), max((float) ($field['min'] ?? 0), $calculated));
+                } elseif ($type === 'number') {
                     $value = is_numeric($value) ? (string) $value : '';
                 } else {
                     $value = sanitize_text_field((string) $value);
@@ -296,7 +366,7 @@ final class UAF_Mailer {
                     if ((!empty($field['min']) && $value < $field['min']) || (!empty($field['max']) && $value > $field['max'])) wp_send_json_error(array('message' => sprintf(uaf_t('Дата в полі «%s» поза дозволеним діапазоном.', 'The date in “%s” is outside the allowed range.'), $field['label'])));
                 } elseif ($type === 'number' || $type === 'calculator') {
                     $number = (float) $value;
-                    if ($number < (float) ($field['min'] ?? 0) || $number > (float) ($field['max'] ?? 100000)) {
+                    if ($number < (float) ($field['min'] ?? 0) || $number > (float) ($field['max'] ?? 100000) || abs((($number - (float) ($field['min'] ?? 0)) / max(0.001, (float) ($field['step'] ?? 1))) - round(($number - (float) ($field['min'] ?? 0)) / max(0.001, (float) ($field['step'] ?? 1)))) > 0.000001) {
                         wp_send_json_error(array('message' => sprintf(uaf_t('Значення поля «%s» поза дозволеним діапазоном.', 'The value in “%s” is outside the allowed range.'), $field['label'])));
                     }
                 } elseif ($type === 'project_select') {
