@@ -1,58 +1,97 @@
-# UA Forms
+# UA Forms 2.0.0
 
-**UA Forms 1.1.0** by UAServer — a WordPress form builder with reusable templates, field guidance, configurable phone masks, email notifications and Pro extensions.
+A modular WordPress form builder with a block-and-cell layout, reusable templates, per-form email settings, optional UA Project Manager integration and confirmed email subscriptions.
+
+## Requirements
+
+- WordPress 6.0+
+- PHP 7.4+
+- WooCommerce and HivePress are optional and are required only for subscriptions to their content types.
+- UA Project Manager is optional and is required only when a form uses the project selector. It can be connected locally or through its REST API.
 
 ## Install
-1. Upload the Free or Pro ZIP through WordPress → Plugins → Add New → Upload Plugin.
-2. Activate UA Forms.
-3. Open **UA Forms** in the dashboard.
-4. Click a field in the palette or drag it to the canvas.
-5. Select a field to edit its settings. Use the **?** help icons for explanations.
-6. Save the form. It appears in the Forms list immediately without reloading the page.
-7. Use **Preview** to open the saved form in a new tab, or copy its shortcode, for example: `[ua_form id="123"]`.
 
-## Builder
-- Add fields by clicking or dragging; reorder fields by dragging the handle.
-- Edit labels, placeholders, help text, required state, width and field-specific settings.
-- Phone, Viber and Telegram fields support a configurable input mask. Use `9` as a digit placeholder; punctuation and spaces are literal. Default: `+38 (999) 999-99-99`.
-- Heading is a section title only; it does not collect visitor input.
-- Text block displays explanatory text; it does not collect visitor input.
-- Divider inserts a horizontal separator; it does not collect visitor input.
-- Built-in and saved templates are displayed as small visual previews. Select a preview to load its fields into the builder.
-- Preview saves the current form first, then opens the visitor-facing form in a separate tab.
+1. Back up the site.
+2. In WordPress, open **Plugins → Add New → Upload Plugin**.
+3. Upload either the Free or Pro ZIP to replace the existing UA Forms plugin.
+4. Activate the plugin. Existing forms and submissions remain in the WordPress database.
+5. Open **UA Forms** and create a form or choose one of the built-in templates.
 
-## Fields and integrations
-- Text, textarea, rich text, email, phone, number, URL, radio, checkbox, select, date, file upload and image upload.
-- Viber and Telegram contact fields.
-- Heading, explanatory text, divider and Media Library image block.
-- Pro calculator fields and multi-page form navigation.
-- Required fields, placeholders, helper text, field widths and configurable phone masks.
-- Gutenberg dynamic block, classic widget and shortcode.
-- AJAX submission, private submissions archive, email notifications via `wp_mail()`.
-- Honeypot, signed arithmetic CAPTCHA, nonce, minimum completion time, rate limiting, server-side validation and upload restrictions.
+Install only one package at a time. The Free and Pro ZIPs both use the same plugin slug and must not be installed side by side.
+
+## Visual builder
+
+- Build a form from one or more blocks (sections).
+- Set each block to 1, 2, 3 or 4 cells; choose 50/50, 33/67 or 67/33 proportions for two-cell blocks.
+- Add fields by clicking or dragging them into a particular cell.
+- Move fields between cells and blocks; reorder, duplicate or delete fields and blocks.
+- Set block titles, cell placement and page breaks.
+- Edit field labels, keys, placeholders, help text, required state, defaults and field-specific options.
+- Save the complete layout and form settings as a reusable template.
+- Preview templates visually; create a form from a template in one click; edit or delete user-created templates.
+- After saving, the form appears in the Forms list without a page reload.
+- Copy the shortcode with one click: `[ua_form id="123"]`.
+
+## Supported fields
+
+Text, textarea, rich text editor, email, phone, number, URL, date, select (single or multiple), radio, checkbox, project selector, file, image, Viber, Telegram, heading, paragraph, divider, Media Library image, calculator and email subscription.
+
+Phone and Viber fields support configurable masks. Use `9` as the digit placeholder. The default mask is `+38 (099) 999-99-99`. Image uploads show a preview before submission.
+
+## Form settings and email
+
+Each form can define its own recipient email, subject, submit button label and success message. A blank recipient uses the global default email (WordPress admin email by default).
+
+Email subjects support `{form_title}`, `{project}`, `{name}` and `{email}`. Notifications are sent as HTML using `wp_mail()`; when the visitor enters an email address, it is added as Reply-To. Uploaded files are checked, stored in a protected UA Forms folder and attached to the notification.
+
+## UA Project Manager
+
+The `project_select` field can load active projects:
+
+- **Auto** uses a local UA Project Manager installation when available and otherwise uses the configured hub.
+- **Local** reads active projects from the same WordPress site.
+- **External** requests `GET /wp-json/uapm/v1/projects` from the configured hub (default `https://uaserver.pp.ua`).
+
+The project list is cached for 30 minutes and can be refreshed from UA Forms settings. Project IDs are checked again when a form is submitted. The selected project name is included in the notification email.
 
 ## Email subscriptions
-Use the **Subscribe to new posts / Підписка на нові записи** template. The visitor enters an email address and receives a confirmation link. Only confirmed addresses receive notifications when a new standard WordPress post is published. Each message contains the post title, a short excerpt, a permalink and an unsubscribe link. Manage subscriber states under **UA Forms → Subscribers**. Sending is queued in batches through WP-Cron; configure a server cron on low-traffic sites for reliable delivery.
 
-## Free and Pro
-- Free includes the visual builder, standard fields, templates, submissions, email notifications and spam protection.
-- Pro adds calculator fields and multi-page forms. The WordPress.org Free build has no hostname or license restriction; Pro entitlement checks are included only in the separate Pro package.
-- UA Forms registers the `ua-forms` service in **UA Project Manager → Pay Box → Services**. Product ID, plan ID, Freemius credentials, checkout and signed webhook handling remain centralized in Pay Box; no Freemius SDK or payment secrets are bundled in UA Forms. When Pro is enabled, the entitlement check uses the WordPress site domain and the selected administrator account; form submissions and subscriber addresses remain stored on the site and are not sent to Pay Box.
-- Pro status is checked through the public UA Pay Box API. Price display uses Pay Box's cached Freemius price and UAH conversion.
-- The WordPress.org Free ZIP is built from a separate source transformation: Pro calculator/multi-page code, license checks, Pay Box checkout code and the self-hosted updater are removed. The Free edition does not restrict its included features behind payment. The Pro ZIP includes those Pro features and the GitHub Releases updater.
+Seven built-in templates are created automatically and localized to the current WordPress language:
 
-## Two release archives
-Every tagged release builds both archives:
-- `ua-forms.zip` — Free / WordPress.org package, without the self-hosted GitHub updater.
-- `ua-forms-pro.zip` — Pro package, including the GitHub updater.
+1. Subscribe to new WordPress posts.
+2. Subscribe to new WooCommerce products.
+3. Subscribe to new HivePress listings.
+4. Support request with a UA Project Manager project selector.
+5. Three-step application form.
+6. Basic contact form.
+7. Callback request.
 
-The release workflow checks PHP and JavaScript syntax, verifies that the tag matches both plugin version declarations, builds both ZIP files and attaches them to the GitHub Release. The Pro updater uses the permanent URL `https://github.com/portallcomua/UA-Forms/releases/latest/download/ua-forms-pro.zip` and reads a static `update.json` manifest, not the GitHub API.
+Subscription forms can include other fields as well. Choose the content type and specific categories, or select all categories. WooCommerce, HivePress and UA Project Manager dependencies are checked and explained in the builder, templates, forms list and front-end preview for administrators.
 
-## Languages
-The interface selects Ukrainian when the WordPress site locale begins with `uk`; all other locales use English. Visitor-facing system messages follow the same rule. User-entered form labels and text are never auto-translated.
+Subscriptions use double opt-in. Confirmed subscribers receive notifications after a new post, product or listing is published. Category checks run after a 60-second delay so imports can finish assigning terms. Email delivery is queued in batches of up to 50 and each notification includes an unsubscribe link.
 
-## Email delivery
-Email is sent through WordPress `wp_mail()`. Actual delivery depends on the hosting provider and domain mail authentication. Subscription confirmations and queued post notifications rely on WP-Cron.
+## Forms, submissions and embeds
 
-## Quality status
-GitHub Actions validates PHP syntax and JavaScript syntax and verifies both ZIP archives. Real-world checkout/webhook activation, email delivery and end-to-end testing still require a WordPress test site with the actual Pay Box/Freemius credentials.
+- Shortcode: `[ua_form id="123"]`
+- Classic WordPress widget.
+- Dynamic Gutenberg block: **UA Forms → Form**.
+- Submission archive with search, form filter, pagination, field/value details, protected attachment downloads, bulk deletion and CSV export.
+- Subscriber management with status, source and category filters.
+
+## Security and privacy
+
+- WordPress nonces and administrator capability checks for builder and settings actions.
+- Honeypot, minimum completion time, HMAC-signed arithmetic CAPTCHA and per-IP/per-form rate limiting.
+- Server-side validation and sanitization for fields, projects, categories and uploads.
+- File type and size checks; attachments are stored outside the public media URL flow and downloaded by authorized administrators.
+- Form entries and subscriber records are stored in the site's WordPress database. Email is sent through the site's `wp_mail()` transport.
+- When the external UA Project Manager mode is used, UA Forms requests the active project list from the configured hub; submitted form data stays on the form's own site.
+
+## Free and Pro packages
+
+Both packages include the complete form builder, blocks and cells, all field types, calculator, multi-page forms, templates, email subscriptions, submissions, widget and Gutenberg block.
+
+- **Free** is the WordPress.org build. It excludes Pay Box monetization/service registration and the private GitHub updater.
+- **Pro** includes the same form functionality plus UA Project Manager Pay Box service integration and automatic updates from GitHub Releases.
+
+Use one package only. Uploading the Pro ZIP over an existing Free installation replaces the same plugin; it does not create a second plugin.
