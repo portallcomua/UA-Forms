@@ -21,6 +21,8 @@ define('UAF_URL',plugin_dir_url(__FILE__));
 
 require_once UAF_PATH . 'includes/class-uaf-i18n.php';
 require_once UAF_PATH . 'includes/class-uaf-integrations.php';
+require_once UAF_PATH . 'includes/class-uaf-schema.php';
+require_once UAF_PATH . 'includes/class-uaf-templates.php';
 
 final class UA_Forms {
  const FORM='uaf_form'; const TEMPLATE='uaf_template'; const SUBSCRIBER='uaf_subscriber'; const OPT='uaf_settings';
@@ -56,55 +58,7 @@ final class UA_Forms {
   register_post_type(self::SUBSCRIBER,['labels'=>['name'=>'UA Forms Subscribers','singular_name'=>'Subscriber'],'public'=>false,'show_ui'=>false,'supports'=>['title']]);
  }
 
- public function seed_default_templates(){
-  if(get_option('uaf_default_templates_seeded_v2'))return;
-  $uk=strpos(strtolower(get_locale()),'uk')===0;
-  $templates=[
-   'contact'=>[$uk?'Контактна форма':'Contact form',[
-    ['key'=>'name','type'=>'text','label'=>$uk?'Ваше ім’я':'Your name','required'=>true,'width'=>100],
-    ['key'=>'email','type'=>'email','label'=>'Email','required'=>true,'width'=>100],
-    ['key'=>'message','type'=>'textarea','label'=>$uk?'Повідомлення':'Message','required'=>true,'width'=>100,'height'=>140]
-   ]],
-   'callback'=>[$uk?'Замовити дзвінок':'Request a callback',[
-    ['key'=>'name','type'=>'text','label'=>$uk?'Ваше ім’я':'Your name','required'=>true,'width'=>100],
-    ['key'=>'phone','type'=>'phone','label'=>$uk?'Номер телефону':'Phone number','required'=>true,'width'=>100],
-    ['key'=>'time','type'=>'select','label'=>$uk?'Зручний час для дзвінка':'Preferred call time','required'=>false,'options'=>[$uk?'Вранці':'Morning',$uk?'Вдень':'Afternoon',$uk?'Увечері':'Evening'],'width'=>100]
-   ]],
-   'quote'=>[$uk?'Запит на розрахунок вартості':'Request a quote',[
-    ['key'=>'name','type'=>'text','label'=>$uk?'Ваше ім’я':'Your name','required'=>true,'width'=>50],
-    ['key'=>'email','type'=>'email','label'=>'Email','required'=>true,'width'=>50],
-    ['key'=>'service','type'=>'select','label'=>$uk?'Що вас цікавить?':'What do you need?','required'=>true,'options'=>[$uk?'Послуга':'Service',$uk?'Товар':'Product',$uk?'Інше':'Other'],'width'=>100],
-    ['key'=>'details','type'=>'textarea','label'=>$uk?'Деталі запиту':'Request details','required'=>false,'width'=>100,'height'=>120]
-   ]],
-   'registration'=>[$uk?'Реєстраційна форма':'Registration form',[
-    ['key'=>'name','type'=>'text','label'=>$uk?'Повне ім’я':'Full name','required'=>true,'width'=>100],
-    ['key'=>'email','type'=>'email','label'=>'Email','required'=>true,'width'=>100],
-    ['key'=>'phone','type'=>'phone','label'=>$uk?'Телефон':'Phone','required'=>true,'width'=>100],
-    ['key'=>'terms','type'=>'checkbox','label'=>$uk?'Підтверджую згоду з умовами':'I agree to the terms','required'=>true,'options'=>[$uk?'Погоджуюсь':'I agree'],'width'=>100]
-   ]],
-   'feedback'=>[$uk?'Відгук клієнта':'Customer feedback',[
-    ['key'=>'name','type'=>'text','label'=>$uk?'Ваше ім’я':'Your name','required'=>false,'width'=>100],
-    ['key'=>'rating','type'=>'radio','label'=>$uk?'Оцініть нашу роботу':'Rate our service','required'=>true,'options'=>['5 — ⭐⭐⭐⭐⭐','4 — ⭐⭐⭐⭐','3 — ⭐⭐⭐','2 — ⭐⭐','1 — ⭐'],'width'=>100],
-    ['key'=>'feedback','type'=>'textarea','label'=>$uk?'Ваш відгук':'Your feedback','required'=>true,'width'=>100,'height'=>140]
-   ]],
-   'subscribe'=>[$uk?'Підписка на нові записи':'Subscribe to new posts',[
-    ['key'=>'subscriber_email','type'=>'subscription','label'=>'Email','required'=>true,'placeholder'=>$uk?'Ваша електронна адреса':'Your email address','width'=>100]
-   ]],
-   'event'=>[$uk?'Реєстрація на подію':'Event registration',[
-    ['key'=>'name','type'=>'text','label'=>$uk?'Ваше ім’я':'Your name','required'=>true,'width'=>50],
-    ['key'=>'email','type'=>'email','label'=>'Email','required'=>true,'width'=>50],
-    ['key'=>'event_date','type'=>'date','label'=>$uk?'Дата участі':'Attendance date','required'=>true,'width'=>100],
-    ['key'=>'participants','type'=>'number','label'=>$uk?'Кількість учасників':'Number of attendees','required'=>true,'width'=>100,'min'=>1,'max'=>20,'step'=>1]
-   ]]
-  ];
-  foreach($templates as $key=>$item){
-   $existing=get_posts(['post_type'=>self::TEMPLATE,'post_status'=>'any','numberposts'=>1,'meta_key'=>'_uaf_builtin_key','meta_value'=>$key]);
-   if($existing)continue;
-   $id=wp_insert_post(['post_type'=>self::TEMPLATE,'post_status'=>'publish','post_title'=>$item[0]],true);
-   if(!is_wp_error($id)&&$id){update_post_meta($id,'_uaf_schema',$item[1]);update_post_meta($id,'_uaf_builtin_key',$key);}
-  }
-  update_option('uaf_default_templates_seeded_v2',1,false);
- }
+ public function seed_default_templates(){ UAF_Templates::seed(); }
  public function menu(){
   $uk=strpos(strtolower(get_locale()),'uk')===0;
   add_menu_page('UA Forms','UA Forms','manage_options','ua-forms',[$this,'builder'],'dashicons-feedback',26);
@@ -186,7 +140,15 @@ final class UA_Forms {
  }
  private function settings_data(){ $s=get_option(self::OPT,[]);return wp_parse_args(is_array($s)?$s:[],['email'=>get_option('admin_email')]);}
  private function forms(){return get_posts(['post_type'=>self::FORM,'post_status'=>'publish','numberposts'=>-1]);}
- private function schema($id){$v=get_post_meta($id,'_uaf_schema',true);return is_array($v)?$v:[];}
+ private function schema($id){
+  $v=get_post_meta($id,'_uaf_schema',true);
+  if(is_array($v)&&isset($v['version'])&&isset($v['blocks']))return UAF_Schema::flatten($v);
+  return is_array($v)?$v:[];
+ }
+ private function raw_schema($id){
+  $v=get_post_meta($id,'_uaf_schema',true);
+  return UAF_Schema::normalize($v,get_post_meta($id,'_uaf_columns',true)?:2);
+ }
  public function register_paybox_service(){ $this->paybox_service(); }
  private function paybox_service(){
   if(function_exists('UAPM\PayBox\upb_register_service')){
