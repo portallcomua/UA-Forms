@@ -128,11 +128,20 @@ final class UAF_Mailer {
 		}
 		$htaccess = trailingslashit( $directory ) . '.htaccess';
 		if ( ! file_exists( $htaccess ) ) {
-			file_put_contents( $htaccess, "Options -Indexes\n<IfModule mod_authz_core.c>\nRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\nDeny from all\n</IfModule>\n" );
+			file_put_contents( $htaccess, "Options -Indexes
+<IfModule mod_authz_core.c>
+Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+Deny from all
+</IfModule>
+" );
 		}
 		$index = trailingslashit( $directory ) . 'index.php';
 		if ( ! file_exists( $index ) ) {
-			file_put_contents( $index, "<?php\n// Silence is golden.\n" );
+			file_put_contents( $index, "<?php
+// Silence is golden.
+" );
 		}
 
 		$random_name = wp_generate_password( 16, false, false ) . '-' . $original_name;
@@ -386,7 +395,11 @@ final class UAF_Mailer {
 		}
 		set_transient( $rate_key, $rate + 1, 10 * MINUTE_IN_SECONDS );
 
-		$columns = absint( get_post_meta( $form_id, '_uaf_columns', true ) );\n\t\tif ( ! $columns ) {\n\t\t\t$columns = 1;\n\t\t}\n\t\t$schema = UAF_Schema::normalize( get_post_meta( $form_id, '_uaf_schema', true ), $columns );
+		$columns = absint( get_post_meta( $form_id, '_uaf_columns', true ) );
+		if ( ! $columns ) {
+			$columns = 1;
+		}
+		$schema = UAF_Schema::normalize( get_post_meta( $form_id, '_uaf_schema', true ), $columns );
 		if ( UAF_Schema::has_field_type( $schema, 'calculator' ) && ( ! class_exists( 'UAF_PayBox' ) || ! UAF_PayBox::is_premium() ) ) {
 			wp_send_json_error( array( 'message' => uaf_t( 'Поле калькулятора доступне лише у PRO.', 'The calculator field is available in Pro only.' ) ), 403 );
 		}
