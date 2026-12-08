@@ -222,7 +222,7 @@ try {
     throw new Error('The multi-page form did not advance to its final step.');
   }
   const finalStep = wizard.locator('.uaf-form-page').nth(2);
-  if (!(await finalStep.locator('input[type="checkbox"]').first().isRequired())) {
+  if (!(await finalStep.locator('input[type="checkbox"]').first().evaluate(element => element.required))) {
     throw new Error('The final-step consent checkbox is not marked as required.');
   }
   await wizard.locator('.uaf-captcha').waitFor();
