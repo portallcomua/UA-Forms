@@ -50,16 +50,20 @@ php = php.split(String.fromCharCode(10)).filter(line =>
 ).join(String.fromCharCode(10));
 php = replaceRequired(
   php,
-  / private function get_price\(\)\{[\s\S]*?(?=\n\})/,
+  / private function get_price\(\)\{[\s\S]*?(?=\n\}\n\nadd_action\('plugins_loaded')/,
   '',
   'remaining Pay Box pricing and checkout methods'
 );
+
 php = php.replace(
   /  if\(file_exists\(UAF_PATH\s*\.\s*'includes\/class-uaf-github-updater\.php'\)\)\s*\{[\s\S]*?\n  \}\n/,
   ''
 );
 
-if (/upb_register_service|upb_check_user_premium|UAPM\\PayBox|class-uaf-github-updater|UAF_GitHub_Updater|uaf_pro_user_id|allowed_install|uaf_free_site/.test(php)) {
+if (
+  /upb_|UAF_PayBox|UAF_GitHub_Updater|class-uaf-github-updater|uaf_pro_user_id|allowed_install|uaf_free_site/.test(php) ||
+  php.includes('UAPM\\PayBox')
+) {
   fail('paid checkout, private updater, or hostname lock remained in Free PHP');
 }
 
@@ -76,6 +80,7 @@ if (fs.existsSync(path.join(root, 'includes'))) {
   fs.cpSync(path.join(root, 'includes'), path.join(output, 'includes'), { recursive: true });
 }
 fs.rmSync(path.join(output, 'includes', 'class-uaf-github-updater.php'), { force: true });
+fs.rmSync(path.join(output, 'includes', 'class-uaf-paybox.php'), { force: true });
 
 const requiredFiles = [
   'ua-forms.php',
