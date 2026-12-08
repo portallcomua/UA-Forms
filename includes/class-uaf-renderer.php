@@ -164,6 +164,7 @@ final class UAF_Renderer {
         if ($type === 'textarea') {
             echo '<textarea' . $common . '>' . esc_textarea($default) . '</textarea>';
         } elseif ($type === 'editor') {
+            echo '<div class="uaf-editor-wrap"' . ($required ? ' data-uaf-editor-required="1"' : '') . '>';
             wp_editor($default, 'uaf_editor_' . $key, array(
                 'textarea_name' => $name,
                 'media_buttons' => false,
@@ -171,6 +172,7 @@ final class UAF_Renderer {
                 'textarea_rows' => 6,
                 'quicktags' => true,
             ));
+            echo '</div>';
         } elseif ($type === 'select') {
             $multiple = !empty($field['multiple']);
             $select_name = $multiple ? $name . '[]' : $name;
