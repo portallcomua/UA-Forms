@@ -26,6 +26,7 @@ require_once UAF_PATH . 'includes/class-uaf-templates.php';
 require_once UAF_PATH . 'includes/class-uaf-mailer.php';
 require_once UAF_PATH . 'includes/class-uaf-renderer.php';
 require_once UAF_PATH . 'includes/class-uaf-subscriptions.php';
+require_once UAF_PATH . 'includes/class-uaf-builder.php';
 
 final class UA_Forms {
  const FORM='uaf_form'; const TEMPLATE='uaf_template'; const SUBSCRIBER='uaf_subscriber'; const OPT='uaf_settings';
@@ -41,10 +42,10 @@ final class UA_Forms {
   add_action('admin_enqueue_scripts',[$this,'admin_assets']);
   add_action('wp_enqueue_scripts',[$this,'front_register']);
   add_shortcode('ua_form',[$this,'shortcode']);
-  add_action('wp_ajax_uaf_save',[$this,'save_form']);
-  add_action('wp_ajax_uaf_template_save',[$this,'save_template']);
-  add_action('wp_ajax_uaf_template_load',[$this,'load_template']);
-  add_action('wp_ajax_uaf_subscription_terms',[$this,'subscription_terms']);
+  add_action('wp_ajax_uaf_save',array('UAF_Builder','save_form'));
+  add_action('wp_ajax_uaf_template_save',array('UAF_Builder','save_template'));
+  add_action('wp_ajax_uaf_template_load',array('UAF_Builder','load_template'));
+  add_action('wp_ajax_uaf_subscription_terms',array('UAF_Builder','subscription_terms'));
   add_action('wp_ajax_uaf_submit',[$this,'submit']); add_action('wp_ajax_nopriv_uaf_submit',[$this,'submit']);
   add_action('admin_post_uaf_settings',[$this,'save_settings']);
   add_action('admin_post_uaf_refresh_projects',[$this,'refresh_projects']);
@@ -190,42 +191,6 @@ final class UA_Forms {
   <h2>Forms</h2><table class="widefat striped"><thead><tr><th>Name</th><th>Shortcode</th><th></th></tr></thead><tbody id="uaf-forms-list"><?php foreach($this->forms() as $f):?><tr data-form-id="<?php echo (int)$f->ID;?>"><td class="uaf-list-name"><?php echo esc_html($f->post_title);?></td><td><code class="uaf-list-shortcode">[ua_form id="<?php echo (int)$f->ID;?>"]</code></td><td><a class="uaf-list-edit" href="<?php echo esc_url(admin_url('admin.php?page=ua-forms&form='.$f->ID));?>">Edit</a> | <a href="<?php echo esc_url(get_delete_post_link($f->ID));?>" onclick="return confirm('Delete this form?')">Delete</a></td></tr><?php endforeach;?></tbody></table></div>
   <script>window.UAFInitial=<?php echo wp_json_encode($schema);?>;window.UAFFormId=<?php echo (int)$id;?>;window.UAFFormSettings=<?php echo wp_json_encode(UAF_Mailer::get_form_settings($id));?>;</script><?php
   echo $this->translate_output(ob_get_clean());
- }
- private function clean_schema($items){
-  $allowed=['subscription','text','textarea','editor','email','phone','number','url','project_select','radio','checkbox','select','date','file','image','image_display','viber','telegram','heading','paragraph','divider','calculator','pagebreak'];$out=[];
-  foreach(array_slice((array)$items,0,100) as $f){if(!is_array($f))continue;$type=sanitize_key($f['type']??'text');if(!in_array($type,$allowed,true))continue;
-   $out[]=['key'=>sanitize_key($f['key']??wp_generate_password(9,false)),'type'=>$type,'label'=>sanitize_text_field($f['label']??ucfirst($type)),'required'=>!empty($f['required']),'placeholder'=>sanitize_text_field($f['placeholder']??''),'help'=>sanitize_text_field($f['help']??''),'width'=>min(100,max(10,absint($f['width']??100))),'height'=>min(800,max(30,absint($f['height']??100))),'options'=>array_map('sanitize_text_field',(array)($f['options']??[])),'default'=>sanitize_text_field($f['default']??''),'min'=>floatval($f['min']??0),'max'=>floatval($f['max']??100000),'step'=>max(0.01,floatval($f['step']??1)),'formula'=>sanitize_text_field($f['formula']??''),'image_url'=>esc_url_raw($f['image_url']??''),'mask'=>sanitize_text_field($f['mask']??'+38 (999) 999-99-99')];
-  }
-  return $out;
- }
- public function save_form(){
-  check_ajax_referer('uaf_admin','nonce');if(!current_user_can('manage_options'))wp_send_json_error(['message'=>'Forbidden'],403);
-  $id=absint($_POST['id']??0);$title=sanitize_text_field(wp_unslash($_POST['title']??'New form'));$schema=$this->clean_schema(json_decode(wp_unslash($_POST['schema']??'[]'),true));
-  $data=['post_type'=>self::FORM,'post_status'=>'publish','post_title'=>$title];if($id){$data['ID']=$id;$id=wp_update_post($data,true);}else $id=wp_insert_post($data,true);
-  if(is_wp_error($id))wp_send_json_error(['message'=>$id->get_error_message()]);update_post_meta($id,'_uaf_schema',$schema);update_post_meta($id,'_uaf_columns',min(4,max(1,absint($_POST['columns']??2))));$form_settings=json_decode(wp_unslash($_POST['settings']??'[]'),true);if(is_array($form_settings))update_post_meta($id,'_uaf_form_settings',UAF_Mailer::sanitize_settings($form_settings));wp_send_json_success(['id'=>$id,'shortcode'=>'[ua_form id="'.$id.'"]']);
- }
- public function save_template(){
-  check_ajax_referer('uaf_admin','nonce');if(!current_user_can('manage_options'))wp_send_json_error();
-  $title=sanitize_text_field(wp_unslash($_POST['title']??'My template'));$schema=$this->clean_schema(json_decode(wp_unslash($_POST['schema']??'[]'),true));$id=wp_insert_post(['post_type'=>self::TEMPLATE,'post_status'=>'publish','post_title'=>$title],true);
-  if(is_wp_error($id))wp_send_json_error();update_post_meta($id,'_uaf_schema',$schema);$form_settings=json_decode(wp_unslash($_POST['settings']??'[]'),true);if(is_array($form_settings))update_post_meta($id,'_uaf_form_settings',UAF_Mailer::sanitize_settings($form_settings));wp_send_json_success(['id'=>$id]);
- }
- public function load_template(){
-  check_ajax_referer('uaf_admin','nonce');if(!current_user_can('manage_options'))wp_send_json_error(['message'=>'Forbidden'],403);
-  $id=absint($_POST['id']??0);$p=get_post($id);if(!$p||$p->post_type!==self::TEMPLATE)wp_send_json_error(['message'=>'Template not found'],404);
-  wp_send_json_success(['schema'=>$this->schema($id),'settings'=>UAF_Mailer::sanitize_settings(get_post_meta($id,'_uaf_form_settings',true))]);
- }
- public function subscription_terms(){
-  check_ajax_referer('uaf_admin','nonce');
-  if(!current_user_can('manage_options'))wp_send_json_error(array('message'=>'Forbidden'),403);
-  $post_type=sanitize_key(wp_unslash($_POST['post_type']??'post'));
-  $taxonomies=array('post'=>'category','product'=>'product_cat','hp_listing'=>'hp_listing_category');
-  if(!isset($taxonomies[$post_type]))wp_send_json_error(array('message'=>'Invalid source'),400);
-  $taxonomy=$taxonomies[$post_type];
-  if(!taxonomy_exists($taxonomy))wp_send_json_success(array('taxonomy'=>$taxonomy,'terms'=>array()));
-  $terms=get_terms(array('taxonomy'=>$taxonomy,'hide_empty'=>false,'number'=>200,'orderby'=>'name','order'=>'ASC'));
-  if(is_wp_error($terms))wp_send_json_error(array('message'=>$terms->get_error_message()),500);
-  $items=array();foreach($terms as $term)$items[]=array('id'=>(int)$term->term_id,'name'=>$term->name);
-  wp_send_json_success(array('taxonomy'=>$taxonomy,'terms'=>$items));
  }
  public function templates(){if(!current_user_can('manage_options'))return;ob_start();echo '<div class="wrap"><h1>UA Forms templates</h1><p>Save a configured form as a reusable template from the builder. Templates are stored on this website.</p><p><a class="button button-primary" href="'.esc_url(admin_url('admin.php?page=ua-forms')).'">Open builder</a></p><ul>';foreach(get_posts(['post_type'=>self::TEMPLATE,'numberposts'=>-1]) as $t)echo '<li>'.esc_html($t->post_title).'</li>';echo '</ul></div>';echo $this->translate_output(ob_get_clean());}
  public function submissions(){if(!current_user_can('manage_options'))return;ob_start();$items=get_posts(['post_type'=>'uaf_submission','numberposts'=>50,'post_status'=>'private']);echo '<div class="wrap"><h1>Form submissions</h1><table class="widefat striped"><thead><tr><th>Date</th><th>Form</th><th>Details</th></tr></thead><tbody>';foreach($items as $p)echo '<tr><td>'.esc_html($p->post_date).'</td><td>'.esc_html(get_post_meta($p->ID,'_uaf_form_title',true)).'</td><td><pre>'.esc_html(get_post_meta($p->ID,'_uaf_data',true)).'</pre></td></tr>';echo '</tbody></table></div>';echo $this->translate_output(ob_get_clean());}
