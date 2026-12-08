@@ -149,20 +149,14 @@ final class UAF_Renderer {
         }
         if ($type === 'image_display') {
             $image = !empty($field['image_id']) ? wp_get_attachment_image_url(absint($field['image_id']), 'large') : '';
-            if (!$image) {
-                $image = esc_url_raw($field['image_url'] ?? '');
-            }
-            if ($image) {
-                echo '<div class="uaf-item uaf-image-block"><img src="' . esc_url($image) . '" alt="' . esc_attr($label) . '"></div>';
-            }
+            if (!$image) $image = esc_url_raw($field['image_url'] ?? '');
+            if ($image) echo '<div class="uaf-item uaf-image-block"><img src="' . esc_url($image) . '" alt="' . esc_attr($label) . '"></div>';
             return;
         }
 
         echo '<div class="uaf-item uaf-field uaf-field-' . esc_attr($type) . '"' . ($legacy_layout ? ' style="width:calc(' . min(100, max(10, absint($field['width'] ?? 100))) . '% - 12px)"' : '') . '>';
         echo '<label for="uaf-' . esc_attr($key) . '">' . esc_html($label);
-        if ($required) {
-            echo ' <span class="uaf-required">*</span>';
-        }
+        if ($required) echo ' <span class="uaf-required">*</span>';
         echo '</label>';
 
         $common = ' id="uaf-' . esc_attr($key) . '" name="' . esc_attr($name) . '" placeholder="' . esc_attr($placeholder) . '"' . $required_attr;
@@ -170,32 +164,40 @@ final class UAF_Renderer {
         if ($type === 'textarea') {
             echo '<textarea' . $common . '>' . esc_textarea($default) . '</textarea>';
         } elseif ($type === 'editor') {
-            echo '<textarea class="uaf-editor" rows="6"' . $common . '>' . esc_textarea($default) . '</textarea>';
+            wp_editor($default, 'uaf_editor_' . $key, array(
+                'textarea_name' => $name,
+                'media_buttons' => false,
+                'teeny' => !empty($field['editor_teeny']),
+                'textarea_rows' => 6,
+                'quicktags' => true,
+            ));
         } elseif ($type === 'select') {
             $multiple = !empty($field['multiple']);
-            echo '<select' . $common . ($multiple ? ' multiple' : '') . '>';
-            if (!$multiple) {
-                echo '<option value="">' . esc_html(uaf_t('Оберіть…', 'Choose…')) . '</option>';
-            }
+            $select_name = $multiple ? $name . '[]' : $name;
+            $select_common = str_replace('name="' . esc_attr($name) . '"', 'name="' . esc_attr($select_name) . '"', $common);
+            echo '<select' . $select_common . ($multiple ? ' multiple' : '') . '>';
+            if (!$multiple) echo '<option value="">' . esc_html(uaf_t('Оберіть…', 'Choose…')) . '</option>';
             foreach ((array) ($field['options'] ?? array()) as $option) {
                 echo '<option value="' . esc_attr($option) . '">' . esc_html($option) . '</option>';
             }
             echo '</select>';
         } elseif ($type === 'radio' || $type === 'checkbox') {
-            foreach ((array) ($field['options'] ?? array()) as $index => $option) {
+            echo '<div class="uaf-choice-group"' . ($type === 'checkbox' && $required ? ' data-uaf-required="1"' : '') . '>';
+            foreach ((array) ($field['options'] ?? array()) as $option) {
                 $choice_name = $type === 'checkbox' ? $name . '[]' : $name;
-                echo '<label class="uaf-choice"><input type="' . esc_attr($type) . '" name="' . esc_attr($choice_name) . '" value="' . esc_attr($option) . '"' . ($required && $index === 0 ? ' required' : '') . '> ' . esc_html($option) . '</label>';
+                echo '<label class="uaf-choice"><input type="' . esc_attr($type) . '" name="' . esc_attr($choice_name) . '" value="' . esc_attr($option) . '"' . ($type === 'radio' && $required ? ' required' : '') . '> ' . esc_html($option) . '</label>';
             }
+            echo '</div>';
         } elseif ($type === 'file' || $type === 'image') {
-            $accept = $type === 'image' ? 'image/jpeg,image/png,image/webp' : '.pdf,.doc,.docx,.zip,.txt,.jpg,.jpeg,.png,.webp';
-            echo '<input type="file" name="' . esc_attr($name) . '" accept="' . esc_attr($accept) . '"' . $required_attr . '>';
+            $extensions = $type === 'image' ? array('jpg','jpeg','png','webp') : (array) ($field['allowed_extensions'] ?? array('pdf','doc','docx','zip','txt','jpg','jpeg','png','webp'));
+            $accept = $type === 'image' ? 'image/jpeg,image/png,image/webp' : implode(',', array_map(function($ext) { return '.' . sanitize_key($ext); }, $extensions));
+            echo '<input type="file" name="' . esc_attr($name) . '" accept="' . esc_attr($accept) . '"' . ($type === 'image' ? ' data-uaf-image="1"' : '') . $required_attr . '>';
+            if ($type === 'image') echo '<div class="uaf-image-preview"></div>';
         } elseif ($type === 'project_select') {
             $projects = UAF_Integrations::get_projects();
             echo '<select' . $common . '><option value="">' . esc_html(uaf_t('Оберіть проєкт…', 'Choose a project…')) . '</option>';
             if (!is_wp_error($projects)) {
-                foreach ($projects as $project) {
-                    echo '<option value="' . (int) $project['id'] . '">' . esc_html($project['name']) . '</option>';
-                }
+                foreach ($projects as $project) echo '<option value="' . (int) $project['id'] . '">' . esc_html($project['name']) . '</option>';
             }
             echo '</select>';
         } elseif ($type === 'subscription') {
@@ -203,11 +205,12 @@ final class UAF_Renderer {
         } elseif ($type === 'calculator') {
             echo '<input type="number" readonly data-uaf-calculator="' . esc_attr($field['formula'] ?? '') . '" min="' . esc_attr($field['min'] ?? 0) . '" max="' . esc_attr($field['max'] ?? 100000) . '" step="' . esc_attr($field['step'] ?? 1) . '"' . $common . '>';
         } else {
-            $input_type = in_array($type, array('email', 'number', 'url', 'date'), true) ? $type : (in_array($type, array('phone', 'viber', 'telegram'), true) ? 'tel' : 'text');
+            $input_type = in_array($type, array('email', 'number', 'url', 'date'), true) ? $type : ($type === 'telegram' ? 'text' : (in_array($type, array('phone', 'viber'), true) ? 'tel' : 'text'));
             echo '<input type="' . esc_attr($input_type) . '"' . $common . ' value="' . esc_attr($default) . '"';
-            if (in_array($type, array('phone', 'viber', 'telegram'), true)) {
+            if (in_array($type, array('phone', 'viber'), true)) {
                 echo ' data-uaf-phone="1" data-uaf-phone-mask="' . esc_attr($field['mask'] ?? '+38 (099) 999-99-99') . '" inputmode="tel"';
             }
+            if ($type === 'telegram') echo ' data-uaf-telegram="1"';
             if ($type === 'number') {
                 echo ' min="' . esc_attr($field['min'] ?? 0) . '" max="' . esc_attr($field['max'] ?? 100000) . '" step="' . esc_attr($field['step'] ?? 1) . '"';
             }
@@ -216,11 +219,12 @@ final class UAF_Renderer {
                 if (!empty($field['max'])) echo ' max="' . esc_attr($field['max']) . '"';
             }
             echo '>';
+            if ($type === 'viber' || $type === 'telegram') {
+                echo '<a class="uaf-messenger-link" data-uaf-messenger="' . esc_attr($type) . '" href="#" target="_blank" rel="noopener">' . esc_html($type === 'viber' ? uaf_t('Відкрити Viber', 'Open Viber') : uaf_t('Відкрити Telegram', 'Open Telegram')) . '</a>';
+            }
         }
 
-        if ($help !== '') {
-            echo '<small class="uaf-field-help">' . esc_html($help) . '</small>';
-        }
+        if ($help !== '') echo '<small class="uaf-field-help">' . esc_html($help) . '</small>';
         echo '</div>';
     }
 
