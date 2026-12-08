@@ -9,5 +9,10 @@
   "scripts": {
     "format:php": "phpcbf --standard=WordPress --extensions=php ua-forms.php includes/ tests/",
     "lint:php": "phpcs --standard=WordPress --extensions=php --report=summary ua-forms.php includes/ tests/"
+  },
+  "config": {
+    "allow-plugins": {
+      "dealerdirect/phpcodesniffer-composer-installer": true
+    }
   }
 }
