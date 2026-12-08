@@ -361,12 +361,24 @@ final class UAF_PayBox {
 
     public static function render_settings() {
         $service = self::service();
-        if (is_wp_error($service) || empty($service['enabled'])) {
+        if (is_wp_error($service)) {
+            echo '<hr><h2>' . esc_html(uaf_t('UA Forms PRO', 'UA Forms Pro')) . '</h2>';
+            echo '<div class="notice notice-warning inline"><p>' . esc_html($service->get_error_message()) . ' <a href="' . esc_url(UAF_URL_UAPM) . '" target="_blank" rel="noopener noreferrer">' . esc_html(uaf_t('Відкрити UA Project Manager', 'Open UA Project Manager')) . '</a></p></div>';
+            return;
+        }
+        if (empty($service['enabled'])) {
+            echo '<hr><h2>' . esc_html(uaf_t('UA Forms PRO', 'UA Forms Pro')) . '</h2>';
+            echo '<div class="notice notice-warning inline"><p>' . esc_html(uaf_t('Послугу UA Forms вимкнено в UA Project Manager → Pay Box.', 'The UA Forms service is disabled in UA Project Manager → Pay Box.')) . '</p></div>';
             return;
         }
 
         $status = self::status();
-        $is_premium = !is_wp_error($status) && !empty($status['premium']);
+        if (is_wp_error($status)) {
+            echo '<hr><h2>' . esc_html(uaf_t('UA Forms PRO', 'UA Forms Pro')) . '</h2>';
+            echo '<div class="notice notice-warning inline"><p>' . esc_html($status->get_error_message()) . '</p></div>';
+            return;
+        }
+        $is_premium = !empty($status['premium']);
         $notice = sanitize_key(wp_unslash($_GET['uaf_paybox'] ?? ''));
 
         echo '<hr><h2>' . esc_html(uaf_t('UA Forms PRO', 'UA Forms Pro')) . '</h2>';
