@@ -25,9 +25,9 @@ let php = read(path.join(root, 'ua-forms.php'));
 
 // WordPress.org Free keeps the complete form builder and all non-payment form features.
 // Only the central paid checkout/entitlement bridge and the private GitHub updater are removed.
-php = php.replace("  add_action('init',[$this,'register_paybox_service'],30);\\n", '');
-php = php.replace("  add_action('admin_post_uaf_refresh_price',[$this,'refresh_price']);\\n", '');
-php = php.replace("  add_action('uapm_pro_access_changed',[$this,'uapm_access_changed'],10,5);\\n", '');
+php = php.replace(/^\\s*add_action\\('init',\\[\\$this,'register_paybox_service'\\],30\\);\\s*$/gm, '');
+php = php.replace(/^\\s*add_action\\('admin_post_uaf_refresh_price',\\[\\$this,'refresh_price'\\]\\);\\s*$/gm, '');
+php = php.replace(/^\\s*add_action\\('uapm_pro_access_changed',\\[\\$this,'uapm_access_changed'\\],10,5\\);\\s*$/gm, '');
 php = php.replace(
   /  if\(file_exists\(UAF_PATH\.?'includes\/class-uaf-github-updater\.php'\)\)[\s\S]*?\n /,
   ' '
