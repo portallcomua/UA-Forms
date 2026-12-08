@@ -356,20 +356,63 @@ final class UAF_Subscriptions {
      * @param WP_Post $post Post.
      */
     public static function queue_new_content($new_status, $old_status, $post) {
-        if ($new_status !== 'publish' || $old_status === 'publish' || !($post instanceof WP_Post)) {
+        if (!($post instanceof WP_Post) || wp_is_post_revision($post->ID) || wp_is_post_autosave($post->ID)) {
             return;
         }
-        if (wp_is_post_revision($post->ID) || wp_is_post_autosave($post->ID)) {
+
+        global $wpdb;
+        $post_id = (int) $post->ID;
+        $queue_table = $wpdb->prefix . 'uaf_digest_queue';
+
+        if ($new_status !== 'publish') {
+            if ($old_status === 'publish') {
+                $sent = (int) $wpdb->get_var($wpdb->prepare(
+                    "SELECT COUNT(*) FROM {$queue_table} WHERE post_id = %d AND status = 'sent'",
+                    $post_id
+                ));
+                if ($sent > 0) {
+                    $wpdb->update(
+                        $queue_table,
+                        array('status' => 'cancelled'),
+                        array('post_id' => $post_id, 'status' => 'pending')
+                    );
+                } else {
+                    $wpdb->delete($queue_table, array('post_id' => $post_id), array('%d'));
+                    delete_post_meta($post_id, '_uaf_notified');
+                }
+            }
             return;
         }
+
+        if ($old_status === 'publish') {
+            return;
+        }
+
         $taxonomies = array('post' => 'category', 'product' => 'product_cat', 'hp_listing' => 'hp_listing_category');
-        if (!isset($taxonomies[$post->post_type]) || get_post_meta($post->ID, '_uaf_notified', true)) {
+        if (!isset($taxonomies[$post->post_type])) {
             return;
         }
-        if (!wp_next_scheduled('uaf_prepare_digest', array((int) $post->ID))) {
-            $scheduled = wp_schedule_single_event(time() + 60, 'uaf_prepare_digest', array((int) $post->ID));
+
+        if (get_post_meta($post_id, '_uaf_notified', true)) {
+            $cancelled = (int) $wpdb->get_var($wpdb->prepare(
+                "SELECT COUNT(*) FROM {$queue_table} WHERE post_id = %d AND status = 'cancelled'",
+                $post_id
+            ));
+            if ($cancelled > 0 && !wp_next_scheduled('uaf_prepare_digest', array($post_id))) {
+                $wpdb->update(
+                    $queue_table,
+                    array('status' => 'pending', 'attempts' => 0, 'last_error' => ''),
+                    array('post_id' => $post_id, 'status' => 'cancelled')
+                );
+                wp_schedule_single_event(time() + 60, 'uaf_prepare_digest', array($post_id));
+            }
+            return;
+        }
+
+        if (!wp_next_scheduled('uaf_prepare_digest', array($post_id))) {
+            $scheduled = wp_schedule_single_event(time() + 60, 'uaf_prepare_digest', array($post_id));
             if ($scheduled) {
-                update_post_meta($post->ID, '_uaf_notified', 1);
+                update_post_meta($post_id, '_uaf_notified', 1);
             }
         }
     }
