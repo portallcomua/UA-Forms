@@ -193,6 +193,16 @@ if ($admin_user) {
     $submission_html = ob_get_clean();
     uaf_test_assert(substr_count($submission_html, 'class="uaf-submission-check"') === 20, 'The submissions archive paginates at 20 records.');
     uaf_test_assert(strpos($submission_html, 'Export CSV') !== false && strpos($submission_html, 'Search submission values') !== false, 'The submissions archive exposes search and CSV export.');
+    $_GET = array('s' => 'smoke-person-1@example.test');
+    ob_start();
+    UA_Forms::instance()->submissions();
+    $search_html = ob_get_clean();
+    uaf_test_assert(substr_count($search_html, 'class="uaf-submission-check"') === 1, 'The submissions archive search filters matching values.');
+    $_GET = array('form_id' => (int) $form_id);
+    ob_start();
+    UA_Forms::instance()->submissions();
+    $filter_html = ob_get_clean();
+    uaf_test_assert(substr_count($filter_html, 'class="uaf-submission-check"') === 20, 'The submissions archive filters records by form.');
     $_GET = array('view' => $submission_ids[0]);
     ob_start();
     UA_Forms::instance()->submissions();
