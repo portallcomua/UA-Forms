@@ -45,6 +45,13 @@ final class UAF_Renderer {
             return $html . '</div>';
         }
 
+        if (UAF_Schema::has_field_type($schema, 'calculator') && (!class_exists('UAF_PayBox') || !UAF_PayBox::is_premium())) {
+            if (!current_user_can('manage_options')) {
+                return '';
+            }
+            return '<div class="notice notice-warning"><p>' . esc_html(uaf_t('Поле калькулятора доступне у UA Forms PRO. Активуйте PRO через UA Project Manager → Pay Box.', 'The calculator field is available in UA Forms Pro. Activate Pro through UA Project Manager → Pay Box.')) . '</p></div>';
+        }
+
         wp_enqueue_style('uaf-front');
         wp_enqueue_script('uaf-front');
         $settings = UAF_Mailer::get_form_settings($form_id);
