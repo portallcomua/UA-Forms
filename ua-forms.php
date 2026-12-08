@@ -55,6 +55,7 @@ final class UA_Forms {
   add_action('wp_ajax_uaf_submit',array('UAF_Mailer','handle_submission')); add_action('wp_ajax_nopriv_uaf_submit',array('UAF_Mailer','handle_submission'));
   add_action('admin_post_uaf_settings',[$this,'save_settings']);
   add_action('admin_post_uaf_refresh_projects',[$this,'refresh_projects']);
+  add_action('admin_post_uaf_check_updates',[$this,'check_updates']);
   add_action('admin_post_uaf_refresh_price',[$this,'refresh_price']);
   add_action('uapm_pro_access_changed',[$this,'uapm_access_changed'],10,5);
   add_filter('plugin_action_links_'.plugin_basename(__FILE__),[$this,'action_links']);
@@ -272,7 +273,8 @@ final class UA_Forms {
    <table class="form-table"><tr><th><label for="uaf-hub-url"><?php echo esc_html($this->message('Hub URL','Адреса хабу')); ?></label></th><td><input id="uaf-hub-url" class="regular-text" type="url" name="uapm_hub_url" value="<?php echo esc_attr($s['uapm_hub_url']); ?>" placeholder="https://uaserver.pp.ua"><p class="description">GET /wp-json/uapm/v1/projects</p></td></tr></table>
    <p><button class="button button-primary"><?php echo esc_html($this->message('Save settings','Зберегти налаштування')); ?></button></p>
   </form>
-  <hr><h2><?php echo esc_html($this->message('Project list status','Стан списку проєктів')); ?></h2>
+  <?php if(class_exists('UAF_GitHub_Updater')): ?><hr><h2><?php echo esc_html($this->message('Plugin updates','Оновлення плагіна')); ?></h2><form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('uaf_check_updates'); ?><input type="hidden" name="action" value="uaf_check_updates"><button class="button"><?php echo esc_html($this->message('Check for updates','Перевірити оновлення')); ?></button></form><?php if(isset($_GET['uaf_update_check'])): ?><p><?php echo esc_html($_GET['uaf_update_check']==='checked'?$this->message('GitHub release manifest checked.','Маніфест релізу GitHub перевірено.'):($this->message('Could not check for updates.','Не вдалося перевірити оновлення.'))); ?></p><?php endif; ?><?php endif; ?>
+    <hr><h2><?php echo esc_html($this->message('Project list status','Стан списку проєктів')); ?></h2>
   <?php if(is_wp_error($projects)): ?><div class="notice notice-warning inline"><p><?php echo esc_html($projects->get_error_message()); ?></p></div><?php else: ?><p><?php echo esc_html(sprintf($this->message('%d active projects loaded.','Завантажено активних проєктів: %d.'),count($projects))); ?></p><?php endif; ?>
   <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('uaf_refresh_projects'); ?><input type="hidden" name="action" value="uaf_refresh_projects"><button class="button"><?php echo esc_html($this->message('Refresh project list','Оновити список проєктів')); ?></button></form>
   </div><?php
@@ -290,6 +292,14 @@ final class UA_Forms {
   update_option(self::OPT,array('email'=>$email,'uapm_mode'=>$mode,'uapm_hub_url'=>untrailingslashit($hub)),false);
   delete_transient(UAF_Integrations::PROJECTS_CACHE);
   wp_safe_redirect(admin_url('admin.php?page=uaf-settings&updated=1'));exit;
+ }
+ public function check_updates(){
+  if(!current_user_can('manage_options'))wp_die('Forbidden');
+  check_admin_referer('uaf_check_updates');
+  if(!class_exists('UAF_GitHub_Updater'))wp_safe_redirect(admin_url('admin.php?page=uaf-settings&uaf_update_check=unavailable'));
+  $manifest=UAF_GitHub_Updater::instance()->check_now();
+  $status=!empty($manifest['version'])?'checked':'failed';
+  wp_safe_redirect(add_query_arg('uaf_update_check',$status,admin_url('admin.php?page=uaf-settings')));exit;
  }
  public function refresh_projects(){
   if(!current_user_can('manage_options'))wp_die('Forbidden');
