@@ -56,7 +56,7 @@ try {
   );
   await page.waitForTimeout(300);
   const dragDebug = await page.evaluate(({ firstId, secondId }) => ({
-    debug: { cellSortables: typeof jQuery.fn.sortable === 'function' && jQuery('.uaf-cell-canvas').first().hasClass('ui-sortable') },
+    debug: window.UAFDragDebug || null,
     first: document.querySelector('.uaf-block[data-block-id="' + firstId + '"]')?.querySelectorAll('.uaf-field-card').length,
     second: document.querySelector('.uaf-block[data-block-id="' + secondId + '"]')?.querySelectorAll('.uaf-field-card').length
   }), { firstId: firstBlockId, secondId: secondBlockId });
