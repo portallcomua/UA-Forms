@@ -1,0 +1,83 @@
+import { chromium } from 'playwright';
+
+const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
+const page = await browser.newPage();
+const pageErrors = [];
+page.on('pageerror', error => pageErrors.push(error.message));
+
+try {
+  await page.goto('http://localhost:8888/wp-login.php');
+  await page.fill('#user_login', 'admin');
+  await page.fill('#user_pass', 'password');
+  await page.click('#wp-submit');
+  await page.waitForURL('**/wp-admin/**');
+
+  await page.goto('http://localhost:8888/wp-admin/admin.php?page=ua-forms');
+  await page.locator('#uaf-fields').waitFor();
+  await page.locator('.uaf-palette-item[data-type="text"]').click();
+  await page.locator('.uaf-palette-item[data-type="email"]').click();
+  await page.locator('#uaf-add-block').click();
+  await page.locator('.uaf-block').first().locator('.uaf-block-cells-count').selectOption('2');
+
+  const dragMouse = async (source, target) => {
+    const from = await source.boundingBox();
+    const to = await target.boundingBox();
+    if (!from || !to) throw new Error('Drag source or target is not visible.');
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
+    await page.mouse.up();
+  };
+
+  await dragMouse(
+    page.locator('.uaf-palette-item[data-type="phone"]'),
+    page.locator('.uaf-block[data-block-id="b_1"] .uaf-cell-canvas[data-cell="1"]')
+  );
+  await page.locator('.uaf-field-card').nth(2).waitFor();
+
+  await dragMouse(
+    page.locator('.uaf-block[data-block-id="b_1"] .uaf-field-handle').first(),
+    page.locator('.uaf-block[data-block-id="b_2"] .uaf-cell-canvas[data-cell="0"]')
+  );
+  await page.waitForFunction(() => {
+    const first = document.querySelector('.uaf-block[data-block-id="b_1"]');
+    const second = document.querySelector('.uaf-block[data-block-id="b_2"]');
+    return first && second && first.querySelectorAll('.uaf-field-card').length === 2 && second.querySelectorAll('.uaf-field-card').length === 1;
+  });
+
+  await page.fill('#uaf-title', 'UA Forms E2E Form');
+  let navigations = 0;
+  page.on('framenavigated', frame => {
+    if (frame === page.mainFrame()) navigations++;
+  });
+  await page.locator('#uaf-save').click();
+  await page.waitForFunction(() => {
+    const status = document.querySelector('#uaf-status');
+    return status && /saved|збережено/i.test(status.textContent);
+  });
+  await page.locator('#uaf-forms-list').getByText('UA Forms E2E Form').waitFor();
+  if (navigations !== 0) throw new Error('Saving the form unexpectedly reloaded the page.');
+
+  const popupPromise = page.waitForEvent('popup');
+  await page.locator('#uaf-preview').click();
+  const preview = await popupPromise;
+  await preview.locator('form.uaf-form').waitFor();
+  if (!(await preview.locator('input[name="uaf_fields[email]"]').count())) {
+    throw new Error('The saved form preview does not contain its email field.');
+  }
+  await preview.close();
+
+  page.once('dialog', async dialog => {
+    if (dialog.type() === 'prompt') await dialog.accept('UA Forms E2E Template');
+    else await dialog.accept();
+  });
+  await page.locator('#uaf-save-template').click();
+  await page.waitForTimeout(500);
+  await page.goto('http://localhost:8888/wp-admin/admin.php?page=uaf-templates');
+  await page.locator('.uaf-template-card').filter({ hasText: 'UA Forms E2E Template' }).waitFor();
+
+  if (pageErrors.length) throw new Error('Browser JavaScript errors: ' + pageErrors.join(' | '));
+  console.log('UA Forms builder browser tests passed.');
+} finally {
+  await browser.close();
+}
