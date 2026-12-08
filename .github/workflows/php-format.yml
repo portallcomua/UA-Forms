@@ -31,11 +31,11 @@ jobs:
       - name: Install WordPress Coding Standards
         run: |
           composer install --no-interaction --prefer-dist
-          vendor/bin/phpcs --config-set installed_paths vendor/wp-coding-standards/wpcs
 
       - name: Format PHP files
         run: |
           vendor/bin/phpcbf --standard=WordPress --extensions=php ua-forms.php includes/ tests/ || true
+          vendor/bin/phpcs --standard=WordPress --extensions=php --report=summary ua-forms.php includes/ tests/
           find ua-forms.php includes tests -type f -name '*.php' -print0 | xargs -0 -n1 php -l
           git diff --check
 
