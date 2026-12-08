@@ -88,12 +88,14 @@ final class UAF_Templates {
                         $field('phone', 'phone', 'Телефон', 'Phone', 1, true),
                         $field('email', 'email', 'Email', 'Email', 0, true),
                     )),
-                    array('id' => 'b_2', 'title' => $label('Деталі запиту', 'Request details'), 'cells' => 2, 'new_page' => true, 'fields' => array(
+                    array('id' => 'b_2', 'title' => $label('Деталі запиту', 'Request details'), 'cells' => 2, 'new_page' => false, 'fields' => array(
                         $field('subject', 'select', 'Тема', 'Subject', 0, true, array('options' => array($label('Консультація', 'Consultation'), $label('Підтримка', 'Support'), $label('Інше', 'Other')))),
                         $field('date', 'date', 'Дата', 'Date', 1),
+                    )),
+                    array('id' => 'b_3', 'title' => '', 'cells' => 1, 'new_page' => true, 'fields' => array(
                         $field('comment', 'textarea', 'Коментар', 'Comment', 0, false),
                     )),
-                    array('id' => 'b_3', 'title' => $label('Файли та підтвердження', 'Files and confirmation'), 'cells' => 1, 'new_page' => false, 'fields' => array(
+                    array('id' => 'b_4', 'title' => $label('Файли та підтвердження', 'Files and confirmation'), 'cells' => 1, 'new_page' => false, 'fields' => array(
                         $field('file', 'file', 'Файл', 'File'),
                         $field('consent', 'checkbox', 'Погоджуюсь з умовами', 'I agree to the terms', 0, true, array('options' => array($label('Погоджуюсь', 'I agree')))),
                     )),
@@ -106,6 +108,8 @@ final class UAF_Templates {
                     array('id' => 'b_1', 'title' => '', 'cells' => 2, 'fields' => array(
                         $field('name', 'text', 'Ім’я', 'Name', 0, true),
                         $field('email', 'email', 'Email', 'Email', 1, true),
+                    )),
+                    array('id' => 'b_2', 'title' => '', 'cells' => 1, 'fields' => array(
                         $field('message', 'textarea', 'Повідомлення', 'Message', 0, true),
                     )),
                 )),
