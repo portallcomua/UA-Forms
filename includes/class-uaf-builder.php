@@ -8,6 +8,32 @@ if (!defined('ABSPATH')) {
 
 final class UAF_Builder {
     /**
+     * Detect the Pro-only calculator field in a normalized schema.
+     *
+     * @param array $schema Form schema.
+     * @return bool
+     */
+    private static function has_calculator($schema) {
+        $schema = UAF_Schema::normalize($schema);
+        foreach ($schema['blocks'] as $block) {
+            foreach ($block['fields'] as $field) {
+                if ($field['type'] === 'calculator') {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Check the current site's central Pro entitlement.
+     *
+     * @return bool
+     */
+    private static function can_use_calculator() {
+        return class_exists('UAF_PayBox') && UAF_PayBox::is_premium();
+    }
+    /**
      * Save a form and its versioned schema.
      */
     public static function save_form() {
@@ -27,6 +53,12 @@ final class UAF_Builder {
         $columns = min(4, max(1, absint($_POST['columns'] ?? 2)));
         $raw = json_decode(wp_unslash($_POST['schema'] ?? '[]'), true);
         $schema = UAF_Schema::normalize($raw, $columns);
+        $old_schema = $id
+            ? UAF_Schema::normalize(get_post_meta($id, '_uaf_schema', true), get_post_meta($id, '_uaf_columns', true) ?: 1)
+            : array('version' => 2, 'blocks' => array());
+        if (self::has_calculator($schema) && !self::has_calculator($old_schema) && !self::can_use_calculator()) {
+            wp_send_json_error(array('message' => uaf_t('Поле «Калькулятор» доступне лише в UA Forms PRO.', 'The Calculator field is available only in UA Forms Pro.')), 403);
+        }
 
         $post_data = array(
             'post_type' => 'uaf_form',
@@ -71,6 +103,9 @@ final class UAF_Builder {
         }
         $title = sanitize_text_field(wp_unslash($_POST['title'] ?? 'My template'));
         $schema = UAF_Schema::normalize(json_decode(wp_unslash($_POST['schema'] ?? '[]'), true));
+        if (self::has_calculator($schema) && !self::can_use_calculator()) {
+            wp_send_json_error(array('message' => uaf_t('Поле «Калькулятор» доступне лише в UA Forms PRO.', 'The Calculator field is available only in UA Forms Pro.')), 403);
+        }
         $settings = json_decode(wp_unslash($_POST['settings'] ?? '[]'), true);
         $id = UAF_Templates::create($title, $schema, is_array($settings) ? $settings : array());
         if (is_wp_error($id)) {
@@ -114,6 +149,9 @@ final class UAF_Builder {
         }
         $title = sanitize_text_field(wp_unslash($_POST['title'] ?? $template->post_title));
         $schema = UAF_Schema::normalize(json_decode(wp_unslash($_POST['schema'] ?? '[]'), true));
+        if (self::has_calculator($schema) && !self::can_use_calculator()) {
+            wp_send_json_error(array('message' => uaf_t('Поле «Калькулятор» доступне лише в UA Forms PRO.', 'The Calculator field is available only in UA Forms Pro.')), 403);
+        }
         $settings = json_decode(wp_unslash($_POST['settings'] ?? '[]'), true);
         $updated = wp_update_post(array('ID' => $id, 'post_title' => $title), true);
         if (is_wp_error($updated)) {
