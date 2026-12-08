@@ -113,8 +113,12 @@ try {
 
   const builtinTemplate = page.locator('.uaf-template-card').filter({ hasText: 'Basic contact form' });
   await builtinTemplate.getByRole('link', { name: 'Use template' }).click();
-  await page.waitForURL(url => url.searchParams.has('use_template'));
+  await page.waitForURL(url => url.searchParams.has('form') && url.searchParams.has('uaf_created_from_template'));
   await page.locator('.uaf-field-card').nth(2).waitFor();
+  if ((await page.locator('#uaf-title').inputValue()) !== 'Basic contact form') {
+    throw new Error('Using a template did not immediately create a form with the template title.');
+  }
+  await page.locator('#uaf-forms-list').getByText('Basic contact form').waitFor();
 
   if (pageErrors.length) throw new Error('Browser JavaScript errors: ' + pageErrors.join(' | '));
   console.log('UA Forms builder browser tests passed.');
