@@ -18,17 +18,36 @@ final class UAF_PayBox {
     }
 
     public static function register_local_service() {
-        if (!function_exists('UAPM\\PayBox\\upb_register_service')) {
+        if (!is_admin() || !function_exists('UAPM\\PayBox\\upb_register_service')) {
+            return;
+        }
+        if (get_transient('uaf_paybox_local_service_registered')) {
             return;
         }
         try {
-            \UAPM\PayBox\upb_register_service(self::SERVICE, 'UA Forms', array(
-                'description' => 'UA Forms Pro — premium distribution and updates.',
-                'enabled' => 1,
-            ));
+            $service_id = function_exists('UAPM\\PayBox\\upb_service_id')
+                ? (int) \\UAPM\\PayBox\\upb_service_id(self::SERVICE)
+                : 0;
+            if (!$service_id) {
+                $service_id = (int) \\UAPM\\PayBox\\upb_register_service(self::SERVICE, 'UA Forms', array(
+                    'description' => 'UA Forms Pro — premium distribution and updates.',
+                    'enabled' => 1,
+                ));
+            }
+            if ($service_id) {
+                set_transient('uaf_paybox_local_service_registered', 1, 12 * HOUR_IN_SECONDS);
+            }
         } catch (Throwable $error) {
-            error_log('UA Forms Pay Box service registration failed: ' . $error->getMessage());
+            // Retry on a later admin request if the central service is not ready.
         }
+    }
+
+    private static function service_cache_key() {
+        return self::SERVICE_CACHE . '_' . md5(self::hub_url() . '|' . self::account_email() . '|' . get_locale());
+    }
+
+    private static function status_cache_key() {
+        return self::STATUS_CACHE . '_' . md5(self::hub_url() . '|' . strtolower(self::account_email()) . '|' . self::site_domain());
     }
 
     private static function hub_url() {
