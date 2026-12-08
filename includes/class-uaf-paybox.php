@@ -52,7 +52,7 @@ final class UAF_PayBox {
         $url = add_query_arg($method === 'GET' ? $args : array(), $url);
         $response = wp_safe_remote_request($url, array(
             'method' => $method,
-            'timeout' => 15,
+            'timeout' => 8,
             'redirection' => 2,
             'headers' => array('Accept' => 'application/json'),
             'body' => $method === 'GET' ? array() : $args,
@@ -76,7 +76,8 @@ final class UAF_PayBox {
     }
 
     public static function service($refresh = false) {
-        $cached = get_transient(self::SERVICE_CACHE);
+        $cache_key = self::service_cache_key();
+        $cached = get_transient($cache_key);
         if (!$refresh && is_array($cached)) {
             return $cached;
         }
@@ -94,14 +95,14 @@ final class UAF_PayBox {
                 'The UA Forms service was not found in UA Project Manager → Pay Box.'
             ));
         }
-        set_transient(self::SERVICE_CACHE, $data, 15 * MINUTE_IN_SECONDS);
+        set_transient($cache_key, $data, 15 * MINUTE_IN_SECONDS);
         return $data;
     }
 
     public static function status($refresh = false) {
         $email = self::account_email();
         $domain = self::site_domain();
-        $cache_key = self::STATUS_CACHE . '_' . md5(strtolower($email) . '|' . $domain);
+        $cache_key = self::status_cache_key();
         $cached = get_transient($cache_key);
         if (!$refresh && is_array($cached)) {
             return $cached;
@@ -135,8 +136,8 @@ final class UAF_PayBox {
             exit;
         }
         update_option('uaf_paybox_email', $email, false);
-        delete_transient(self::SERVICE_CACHE);
-        delete_transient(self::STATUS_CACHE . '_' . md5(strtolower($email) . '|' . self::site_domain()));
+        delete_transient(self::service_cache_key());
+        delete_transient(self::status_cache_key());
         wp_safe_redirect(add_query_arg('uaf_paybox', 'email_saved', admin_url('admin.php?page=uaf-settings')));
         exit;
     }
@@ -146,9 +147,8 @@ final class UAF_PayBox {
             wp_die(esc_html(uaf_t('Недостатньо прав.', 'Forbidden.')), 403);
         }
         check_admin_referer('uaf_paybox_refresh');
-        delete_transient(self::SERVICE_CACHE);
-        $status_key = self::STATUS_CACHE . '_' . md5(strtolower(self::account_email()) . '|' . self::site_domain());
-        delete_transient($status_key);
+        delete_transient(self::service_cache_key());
+        delete_transient(self::status_cache_key());
         $service = self::service(true);
         $status = self::status(true);
         $result = is_wp_error($service) || is_wp_error($status) ? 'error' : 'refreshed';
@@ -158,13 +158,23 @@ final class UAF_PayBox {
 
     public static function render_settings() {
         $service = self::service();
-        $status = self::status();
+        $status = is_wp_error($service) ? $service : self::status();
         $email = self::account_email();
         echo '<hr><h2>' . esc_html(uaf_t('UA Project Manager Pay Box — UA Forms Pro', 'UA Project Manager Pay Box — UA Forms Pro')) . '</h2>';
         echo '<p>' . esc_html(uaf_t(
             'Оплата та налаштування Freemius централізовані в UA Project Manager → Pay Box. Ключі SDK або ліцензії в UA Forms не вводяться.',
             'Freemius payments and configuration are managed centrally in UA Project Manager → Pay Box. No SDK or license key is entered in UA Forms.'
         )) . '</p>';
+        $notice = sanitize_key(wp_unslash($_GET['uaf_paybox'] ?? ''));
+        $notices = array(
+            'email_saved' => array('success', uaf_t('Email покупця збережено.', 'Purchaser email saved.')),
+            'refreshed' => array('success', uaf_t('Дані та статус Pay Box оновлено.', 'Pay Box data and status refreshed.')),
+            'invalid_email' => array('error', uaf_t('Вкажіть коректний email.', 'Enter a valid email address.')),
+            'error' => array('error', uaf_t('Не вдалося оновити дані Pay Box. Перевірте підключення.', 'Could not refresh Pay Box data. Check the connection.')),
+        );
+        if (isset($notices[$notice])) {
+            echo '<div class="notice notice-' . esc_attr($notices[$notice][0]) . ' inline"><p>' . esc_html($notices[$notice][1]) . '</p></div>';
+        }
         echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
         wp_nonce_field('uaf_paybox_save_email');
         echo '<input type="hidden" name="action" value="uaf_paybox_save_email">';
