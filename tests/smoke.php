@@ -114,6 +114,8 @@ ob_start();
 $widget->widget(array('before_widget' => '', 'after_widget' => ''), array('form_id' => (int) $form_id));
 $widget_rendered = ob_get_clean();
 uaf_test_assert(strpos($widget_rendered, '<form') !== false, 'The classic WordPress widget renders the selected form.');
+uaf_test_assert(has_action('widgets_init', array('UAF_Widget', 'register_widget')) !== false, 'The classic widget is attached to the WordPress widgets_init lifecycle.');
+UAF_Widget::register_widget();
 global $wp_widget_factory;
 uaf_test_assert(isset($wp_widget_factory->widgets['ua_forms_widget']), 'The classic widget is registered with WordPress.');
 
