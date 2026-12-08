@@ -45,7 +45,8 @@ jobs:
           (cd dist/wporg && zip -qr ../../ua-forms-$VERSION.zip ua-forms)
           unzip -t ua-forms-pro-$VERSION.zip
           unzip -t ua-forms-$VERSION.zip
-          ls -lh ua-forms-pro-$VERSION.zip ua-forms-$VERSION.zip
+          zip -qr ua-forms-marketing-assets.zip marketing-assets
+          ls -lh ua-forms-pro-$VERSION.zip ua-forms-$VERSION.zip ua-forms-marketing-assets.zip
 
       - name: Upload archives
         uses: actions/upload-artifact@v4
