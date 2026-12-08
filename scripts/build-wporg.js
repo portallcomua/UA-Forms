@@ -23,6 +23,7 @@ fs.mkdirSync(path.join(output, 'assets'), { recursive: true });
 
 let php = read(path.join(root, 'ua-forms.php'));
 let adminPhp = read(path.join(root, 'includes', 'class-uaf-admin.php'));
+let builderPhp = read(path.join(root, 'includes', 'class-uaf-builder.php'));
 
 // Free keeps every form feature but does not load the Pro payment bridge or updater.
 php = php.replace(
@@ -49,8 +50,21 @@ adminPhp = adminPhp.split(String.fromCharCode(10)).filter(line =>
   !line.includes("if(class_exists('UAF_GitHub_Updater')):")
 ).join(String.fromCharCode(10));
 
+// The Free build omits the Pro calculator palette and keeps server-side access closed.
+adminPhp = adminPhp.replace(
+  /  if \(class_exists\('UAF_PayBox'\) && UAF_PayBox::is_premium\(\)\) \{\\s*\$palette_fields\['calculator'\] = [^;]+;\\s*\}\\s*/,
+  ''
+);
+builderPhp = builderPhp.replace(
+  /return class_exists\('UAF_PayBox'\) && UAF_PayBox::is_premium\(\);/,
+  'return false;'
+);
+if (/UAF_PayBox|UAF_GitHub_Updater|upb_|allowed_install|uaf_free_site/.test(adminPhp + builderPhp)) {
+  fail('Pro-only payment or updater code remained in Free admin/builder PHP');
+}
+
 if (
-  /upb_|UAF_PayBox|UAF_GitHub_Updater|class-uaf-github-updater|uaf_pro_user_id|allowed_install|uaf_free_site/.test(php + adminPhp) ||
+  /upb_|UAF_PayBox|UAF_GitHub_Updater|class-uaf-github-updater|uaf_pro_user_id|allowed_install|uaf_free_site/.test(php + adminPhp + builderPhp) ||
   (php + adminPhp).includes('UAPM\\\\PayBox')
 ) {
   fail('paid checkout, private updater, or hostname lock remained in Free PHP');
@@ -58,6 +72,7 @@ if (
 
 write(path.join(output, 'ua-forms.php'), php);
 write(path.join(output, 'includes', 'class-uaf-admin.php'), adminPhp);
+write(path.join(output, 'includes', 'class-uaf-builder.php'), builderPhp);
 fs.copyFileSync(path.join(root, 'readme.txt'), path.join(output, 'readme.txt'));
 
 for (const file of ['admin.css', 'admin.js', 'builder-v2.js', 'front.css', 'front.js', 'block.js']) {
