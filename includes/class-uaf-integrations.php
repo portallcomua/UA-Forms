@@ -167,12 +167,12 @@ final class UAF_Integrations {
 
         if (strpos($encoded, 'project_select') !== false) {
             $projects = self::get_projects();
-            if (is_wp_error($projects)) {
+            if (is_wp_error($projects) || empty($projects)) {
                 $missing[] = array(
                     'key' => 'uapm',
                     'message' => uaf_t(
-                        'Для роботи поля проєктів підключіть UA Project Manager у налаштуваннях UA Forms.',
-                        'Connect UA Project Manager in UA Forms settings to use the project field.'
+                        is_wp_error($projects) ? 'Для роботи поля проєктів підключіть UA Project Manager у налаштуваннях UA Forms.' : 'У UA Project Manager поки немає активних проєктів.',
+                        is_wp_error($projects) ? 'Connect UA Project Manager in UA Forms settings to use the project field.' : 'There are currently no active projects in UA Project Manager.'
                     ),
                     'url' => UAF_URL_UAPM,
                     'install_url' => UAF_URL_UAPM,
