@@ -55,7 +55,7 @@ function removeIfBlock(source, condition, label) {
       continue;
     }
     if (quote) {
-      if (current === '\\\\') {
+      if (current === '\\') {
         index++;
       } else if (current === quote) {
         quote = '';
@@ -170,7 +170,8 @@ function removeMethod(source, method) {
   let start = match.index;
   const prefix = source.slice(0, start);
   const docStart = prefix.lastIndexOf('/**');
-  if (docStart >= 0 && /^\\s*$/.test(prefix.slice(docStart + 3))) {
+  const docEnd = prefix.lastIndexOf('*/');
+  if (docStart >= 0 && docEnd > docStart && /^\\s*$/.test(prefix.slice(docEnd + 2))) {
     start = docStart;
   }
 
