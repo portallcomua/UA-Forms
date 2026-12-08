@@ -41,21 +41,6 @@ php = replaceRequired(
 php = php.replace("'isPro'=>$this->is_pro()", "'isPro'=>false");
 php = replaceRequired(
   php,
-  / public function settings\(\)\{[\s\S]*?(?= public function save_settings\(\))/,
-  ` public function settings(){
-  if(!current_user_can('manage_options'))return;
-  ob_start();$s=$this->settings_data();?>
-  <div class="wrap uaf-admin"><h1>UA Forms — Settings</h1>
-  <form method="post" action="<?php echo esc_url(admin_url('admin-post.php'));?>"><?php wp_nonce_field('uaf_settings');?><input type="hidden" name="action" value="uaf_settings">
-  <h2>Email delivery</h2><table class="form-table"><tr><th>Notification email</th><td><input class="regular-text" type="email" name="email" value="<?php echo esc_attr($s['email']);?>" required><p class="description">Form notifications use WordPress wp_mail(). Delivery depends on your hosting mail service.</p></td></tr></table>
-  <p><button class="button button-primary">Save settings</button></p></form></div><?php
-  echo $this->translate_output(ob_get_clean());
- }
-`,
-  'Free settings screen'
-);
-php = replaceRequired(
-  php,
   / private function get_price\(\)\{[\s\S]*?(?=\n\})/,
   '',
   'remaining Pay Box pricing and checkout methods'
@@ -72,7 +57,7 @@ if (/upb_register_service|upb_check_user_premium|UAPM\\\\PayBox|class-uaf-github
 write(path.join(output, 'ua-forms.php'), php);
 fs.copyFileSync(path.join(root, 'readme.txt'), path.join(output, 'readme.txt'));
 
-for (const file of ['admin.css', 'admin.js', 'front.css', 'front.js', 'block.js']) {
+for (const file of ['admin.css', 'admin.js', 'builder-v2.js', 'front.css', 'front.js', 'block.js']) {
   fs.copyFileSync(path.join(root, 'assets', file), path.join(output, 'assets', file));
 }
 if (fs.existsSync(path.join(root, 'languages'))) {
@@ -87,9 +72,17 @@ const requiredFiles = [
   'ua-forms.php',
   'readme.txt',
   'assets/admin.js',
+  'assets/builder-v2.js',
   'assets/front.js',
   'includes/class-uaf-i18n.php',
-  'includes/class-uaf-integrations.php'
+  'includes/class-uaf-integrations.php',
+  'includes/class-uaf-schema.php',
+  'includes/class-uaf-templates.php',
+  'includes/class-uaf-mailer.php',
+  'includes/class-uaf-renderer.php',
+  'includes/class-uaf-subscriptions.php',
+  'includes/class-uaf-builder.php',
+  'includes/class-uaf-widget.php'
 ];
 for (const file of requiredFiles) {
   if (!fs.existsSync(path.join(output, file))) fail('missing required file ' + file);
