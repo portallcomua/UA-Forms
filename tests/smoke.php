@@ -453,6 +453,8 @@ uaf_test_assert(UAF_Subscriptions::unsubscribe_legacy_subscriber($legacy_ids['ac
 $legacy_active_row = $wpdb->get_row($wpdb->prepare("SELECT status FROM {$subscribers_table} WHERE email = %s AND form_id = 0", 'legacy-active@example.test'));
 uaf_test_assert($legacy_active_row && $legacy_active_row->status === 'unsubscribed', 'Legacy unsubscribe status is synchronized to the new subscriber table.');
 
+update_option('uaf_settings', array('email' => get_option('admin_email'), 'uapm_mode' => 'external', 'uapm_hub_url' => 'https://example.com'));
+
 $GLOBALS['uaf_test_premium'] = true;
 add_filter('pre_http_request', function($pre, $args, $url) {
     if (strpos($url, '/wp-json/upb/v1/service') !== false) {
