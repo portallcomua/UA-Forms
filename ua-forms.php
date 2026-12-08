@@ -290,59 +290,6 @@ final class UA_Forms {
   $result=$parseExpression();
   return $result!==false&&$i===count($tokens)&&is_finite($result)?$result:false;
  }
- public function handle_subscription_action(){
-  $confirm=sanitize_text_field(wp_unslash($_GET['uaf_confirm']??''));$unsubscribe=sanitize_text_field(wp_unslash($_GET['uaf_unsubscribe']??''));$id=absint($_GET['uaf_subscriber']??0);
-  if(!$id||(!$confirm&&!$unsubscribe))return;$subscriber=get_post($id);if(!$subscriber||$subscriber->post_type!==self::SUBSCRIBER)return;
-  if($confirm){$stored=(string)get_post_meta($id,'_uaf_confirm_hash',true);if($stored&&hash_equals($stored,hash('sha256',$confirm))){update_post_meta($id,'_uaf_sub_status','active');delete_post_meta($id,'_uaf_confirm_hash');update_post_meta($id,'_uaf_confirmed_at',current_time('mysql'));$status='confirmed';}else{$status='invalid';}}
-  else{$expected=hash_hmac('sha256','uaf_unsubscribe_'.$id,wp_salt('auth'));if($unsubscribe&&hash_equals($expected,$unsubscribe)){update_post_meta($id,'_uaf_sub_status','unsubscribed');$status='unsubscribed';}else{$status='invalid';}}
-  $return_url=wp_validate_redirect((string)get_post_meta($id,'_uaf_return_url',true),home_url('/'));$url=remove_query_arg(['uaf_confirm','uaf_unsubscribe','uaf_subscriber','uaf_subscription'],$return_url);wp_safe_redirect(add_query_arg('uaf_subscription',$status,$url));exit;
- }
- private function subscribe_email($email){
-  $email=sanitize_email($email);if(!is_email($email))return new WP_Error('invalid_email',$this->message('Please enter a valid email address.','Вкажіть коректну email-адресу.'));
-  $existing=get_posts(['post_type'=>self::SUBSCRIBER,'post_status'=>'private','numberposts'=>1,'meta_key'=>'_uaf_sub_email','meta_value'=>$email]);$id=$existing?(int)$existing[0]->ID:0;
-  if($id&&get_post_meta($id,'_uaf_sub_status',true)==='active')return true;
-  if(!$id){$id=wp_insert_post(['post_type'=>self::SUBSCRIBER,'post_status'=>'private','post_title'=>$email],true);if(is_wp_error($id))return $id;}
-  update_post_meta($id,'_uaf_sub_email',$email);update_post_meta($id,'_uaf_sub_status','pending');$return_url=wp_get_referer();if($return_url)update_post_meta($id,'_uaf_return_url',wp_validate_redirect($return_url,home_url('/')));
-  $confirm=wp_generate_password(48,false,false);
-  update_post_meta($id,'_uaf_confirm_hash',hash('sha256',$confirm));
-  $confirm_url=add_query_arg(['uaf_confirm'=>$confirm,'uaf_subscriber'=>$id],home_url('/'));
-  $body=$this->message('Please confirm your subscription by opening this link:','Підтвердіть підписку, перейшовши за посиланням:')."\n".$confirm_url."\n\n".$this->message('If you did not request this, ignore this email.','Якщо ви не залишали запит, просто проігноруйте цей лист.');
-  if(!wp_mail($email,$this->message('Confirm your subscription','Підтвердіть підписку'),$body,['Content-Type: text/plain; charset=UTF-8']))return new WP_Error('mail_failed',$this->message('The confirmation email could not be sent. Please try again later.','Не вдалося надіслати лист підтвердження. Спробуйте пізніше.'));
-  return 'pending';
- }
- public function queue_new_post_notifications($new_status,$old_status,$post){
-  if($new_status!=='publish'||$old_status==='publish'||!($post instanceof WP_Post)||$post->post_type!=='post'||wp_is_post_revision($post->ID)||wp_is_post_autosave($post->ID))return;
-  $queue=get_option('uaf_subscription_queue',[]);if(!is_array($queue))$queue=[];if(!in_array((int)$post->ID,$queue,true)){$queue[]=(int)$post->ID;update_option('uaf_subscription_queue',$queue,false);}
-  if(!wp_next_scheduled('uaf_send_digest'))wp_schedule_single_event(time()+10,'uaf_send_digest');
- }
- public function send_subscription_batch(){
-  $queue=get_option('uaf_subscription_queue',[]);if(!is_array($queue)||!$queue)return;$post_id=absint($queue[0]);$post=get_post($post_id);
-  if(!$post||$post->post_status!=='publish'){array_shift($queue);update_option('uaf_subscription_queue',$queue,false);delete_option('uaf_subscription_offset');if($queue)wp_schedule_single_event(time()+10,'uaf_send_digest');return;}
-  $offset=(int)get_option('uaf_subscription_offset',0);$subscribers=get_posts(['post_type'=>self::SUBSCRIBER,'post_status'=>'private','numberposts'=>50,'offset'=>$offset,'orderby'=>'ID','order'=>'ASC','meta_key'=>'_uaf_sub_status','meta_value'=>'active']);
-  if(!$subscribers){array_shift($queue);update_option('uaf_subscription_queue',$queue,false);delete_option('uaf_subscription_offset');if($queue)wp_schedule_single_event(time()+10,'uaf_send_digest');return;}
-  $title=get_the_title($post);$excerpt=wp_trim_words(wp_strip_all_tags(strip_shortcodes($post->post_excerpt?:$post->post_content)),45,'…');
-  $body=$title."\n\n".$excerpt."\n\n".$this->message('Read more:','Читати далі:')."\n".get_permalink($post);
-  $mail_failed=false;foreach($subscribers as $subscriber){if(get_post_meta($subscriber->ID,'_uaf_sub_status',true)!=='active'||(int)get_post_meta($subscriber->ID,'_uaf_last_sent_post',true)===$post_id)continue;$email=sanitize_email(get_post_meta($subscriber->ID,'_uaf_sub_email',true));if(!is_email($email))continue;
-   $token=hash_hmac('sha256','uaf_unsubscribe_'.$subscriber->ID,wp_salt('auth'));$url=add_query_arg(['uaf_unsubscribe'=>$token,'uaf_subscriber'=>$subscriber->ID],home_url('/'));
-   $mail_body=$body."\n\n".$this->message('Unsubscribe:','Відписатися:')."\n".$url;
-   if(wp_mail($email,$title,$mail_body,['Content-Type: text/plain; charset=UTF-8']))update_post_meta($subscriber->ID,'_uaf_last_sent_post',$post_id);else $mail_failed=true;
-  }
-  if($mail_failed){wp_schedule_single_event(time()+60,'uaf_send_digest');return;}
-  update_option('uaf_subscription_offset',$offset+count($subscribers),false);wp_schedule_single_event(time()+15,'uaf_send_digest');
- }
- public function subscribers(){
-  if(!current_user_can('manage_options'))return;
-  $items=UAF_Subscriptions::get_subscribers(100,0);
-  echo '<div class="wrap"><h1>'.esc_html($this->message('Email subscribers','Підписники email-розсилки')).'</h1>';
-  echo '<p>'.esc_html($this->message('Only confirmed addresses receive notifications. Each subscription belongs to a specific form and content source.','Сповіщення отримують лише підтверджені адреси. Кожна підписка прив’язана до окремої форми та джерела контенту.')).'</p>';
-  echo '<table class="widefat striped"><thead><tr><th>Email</th><th>Form</th><th>Source</th><th>'.esc_html($this->message('Categories','Категорії')).'</th><th>'.esc_html($this->message('Status','Статус')).'</th><th>'.esc_html($this->message('Date','Дата')).'</th></tr></thead><tbody>';
-  foreach($items as $item){
-   $status=$item->status==='active'?$this->message('Confirmed','Підтверджено'):($item->status==='pending'?$this->message('Awaiting confirmation','Очікує підтвердження'):$this->message('Unsubscribed','Відписаний'));
-   $terms=json_decode((string)$item->term_ids,true);$category_label=is_array($terms)&&$terms?implode(', ',array_map('absint',$terms)):$this->message('All categories','Усі категорії');
-   echo '<tr><td>'.esc_html($item->email).'</td><td>'.esc_html(get_the_title((int)$item->form_id)).'</td><td>'.esc_html($item->post_type).'</td><td>'.esc_html($category_label).'</td><td>'.esc_html($status).'</td><td>'.esc_html($item->created_at).'</td></tr>';
-  }
-  echo '</tbody></table></div>';
- }
  public function submit(){
   check_ajax_referer('uaf_submit','uaf_nonce');
   $captcha=base64_decode(sanitize_text_field(wp_unslash($_POST['uaf_captcha_token']??'')),true);$parts=$captcha?explode('|',$captcha,2):array();$nums=isset($parts[0])?explode(':',$parts[0],2):array();$answer=absint($_POST['uaf_captcha_answer']??-1);if(count($parts)!==2||count($nums)!==2||!hash_equals(hash_hmac('sha256',$parts[0],wp_salt('auth')),$parts[1])||$answer!==((int)$nums[0]+(int)$nums[1]))wp_send_json_error(['message'=>$this->message('Security check failed. Please try again.','Перевірку безпеки не пройдено. Спробуйте ще раз.')]);
