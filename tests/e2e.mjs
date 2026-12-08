@@ -118,6 +118,38 @@ try {
   }
   await page.locator('#uaf-forms-list').getByText('Basic contact form').waitFor();
 
+  await page.goto('http://localhost:8888/wp-admin/admin.php?page=uaf-templates');
+  const supportTemplate = page.locator('.uaf-template-card').filter({ hasText: 'Technical support request' });
+  await supportTemplate.getByRole('link', { name: 'Use template' }).click();
+  await page.waitForURL(url => url.searchParams.has('form') && url.searchParams.has('uaf_created_from_template'));
+  await page.locator('#uaf-refresh-projects').waitFor();
+
+  await page.goto('http://localhost:8888/wp-admin/admin.php?page=uaf-templates');
+  const multiTemplate = page.locator('.uaf-template-card').filter({ hasText: 'Multi-page form — step-by-step request' });
+  await multiTemplate.getByRole('link', { name: 'Use template' }).click();
+  await page.waitForURL(url => url.searchParams.has('form') && url.searchParams.has('uaf_created_from_template'));
+  const wizardPopupPromise = page.waitForEvent('popup');
+  await page.locator('#uaf-preview').click();
+  const wizard = await wizardPopupPromise;
+  await wizard.locator('.uaf-page-count').waitFor();
+  if (!(await wizard.locator('.uaf-page-count').innerText()).includes('Step 1 of 3')) {
+    throw new Error('The multi-page template does not start at step 1 of 3.');
+  }
+  const phone = wizard.locator('input[data-uaf-phone]').first();
+  await phone.fill('0671234567');
+  if ((await phone.inputValue()) !== '+38 (067) 123-45-67') {
+    throw new Error('The configurable phone mask did not format a pasted Ukrainian phone number.');
+  }
+  await phone.press('Backspace');
+  await phone.fill('0671234567');
+  await wizard.locator('.uaf-form-page').first().locator('input[type="text"]').first().fill('E2E Visitor');
+  await wizard.locator('.uaf-form-page').first().locator('input[type="email"]').first().fill('e2e@example.test');
+  await wizard.locator('.uaf-next').click();
+  if (!(await wizard.locator('.uaf-page-count').innerText()).includes('Step 2 of 3')) {
+    throw new Error('The multi-page form did not advance after valid contact details.');
+  }
+  await wizard.close();
+
   if (pageErrors.length) throw new Error('Browser JavaScript errors: ' + pageErrors.join(' | '));
   console.log('UA Forms builder browser tests passed.');
 } finally {
