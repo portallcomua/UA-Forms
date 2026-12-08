@@ -94,7 +94,7 @@ function render(){
   for(let c=0;c<cells;c++){
    h+='<div class="uaf-cell-canvas" data-cell="'+c+'"><div class="uaf-cell-label">'+tr('Cell','Ячейка')+' '+(c+1)+'</div>';
    (block.fields||[]).filter(f=>Number(f.cell||0)===c).forEach(f=>{
-    h+='<article class="uaf-field-card '+(selectedField===f.key?'selected':'')+'" data-field-key="'+esc(f.key)+'"><span class="uaf-field-handle" draggable="true" title="'+tr('Drag field','Перетягніть поле')+'">⠿</span><span class="uaf-field-name">'+esc(f.label||fieldLabels[f.type]||f.type)+'</span><small>'+esc(fieldLabels[f.type]||f.type)+'</small><button type="button" class="uaf-field-help" title="'+esc(help[f.type]||tr('Field settings and validation are available in the properties panel.','Налаштування та перевірка поля доступні на панелі властивостей.'))+'">?</button><button type="button" class="uaf-field-edit" title="'+tr('Edit','Редагувати')+'">✎</button><button type="button" class="uaf-field-duplicate" title="'+tr('Duplicate','Дублювати')+'">⧉</button><button type="button" class="uaf-field-delete" title="'+tr('Delete','Видалити')+'">×</button></article>';
+    h+='<article class="uaf-field-card '+(selectedField===f.key?'selected':'')+'" data-field-key="'+esc(f.key)+'"><span class="uaf-field-handle" title="'+tr('Drag field','Перетягніть поле')+'">⠿</span><span class="uaf-field-name">'+esc(f.label||fieldLabels[f.type]||f.type)+'</span><small>'+esc(fieldLabels[f.type]||f.type)+'</small><button type="button" class="uaf-field-help" title="'+esc(help[f.type]||tr('Field settings and validation are available in the properties panel.','Налаштування та перевірка поля доступні на панелі властивостей.'))+'">?</button><button type="button" class="uaf-field-edit" title="'+tr('Edit','Редагувати')+'">✎</button><button type="button" class="uaf-field-duplicate" title="'+tr('Duplicate','Дублювати')+'">⧉</button><button type="button" class="uaf-field-delete" title="'+tr('Delete','Видалити')+'">×</button></article>';
    });
    h+='</div>';
   }
@@ -139,12 +139,37 @@ $(document).on('dragstart','.uaf-palette-item',function(e){
  transfer.setData('text/uaf-field-type',String($(this).data('type')||''));
  transfer.effectAllowed='copy';
 });
-$(document).on('dragstart','.uaf-field-handle',function(e){
- const transfer=e.originalEvent&&e.originalEvent.dataTransfer;
- if(!transfer)return;
- const key=$(this).closest('.uaf-field-card').data('field-key');
- transfer.setData('text/uaf-field-key',String(key||''));
- transfer.effectAllowed='move';
+let fieldDragState=null;
+let suppressFieldClick=false;
+$(document).on('mousedown','.uaf-field-handle',function(e){
+ if(e.button!==0)return;
+ fieldDragState={key:$(this).closest('.uaf-field-card').data('field-key'),startX:e.clientX,startY:e.clientY,active:false};
+});
+$(document).on('mousemove',function(e){
+ if(!fieldDragState)return;
+ if(!fieldDragState.active&&Math.hypot(e.clientX-fieldDragState.startX,e.clientY-fieldDragState.startY)<5)return;
+ fieldDragState.active=true;
+ document.body.classList.add('uaf-field-dragging');
+ $('.uaf-cell-canvas').removeClass('uaf-drop-target');
+ const cell=document.elementFromPoint(e.clientX,e.clientY);
+ if(cell){const target=cell.closest('.uaf-cell-canvas');if(target)target.classList.add('uaf-drop-target');}
+ e.preventDefault();
+});
+$(document).on('mouseup',function(e){
+ if(!fieldDragState)return;
+ const state=fieldDragState;
+ fieldDragState=null;
+ document.body.classList.remove('uaf-field-dragging');
+ $('.uaf-cell-canvas').removeClass('uaf-drop-target');
+ if(!state.active)return;
+ const element=document.elementFromPoint(e.clientX,e.clientY);
+ const cell=element&&element.closest('.uaf-cell-canvas');
+ if(!cell)return;
+ const targetCard=element&&element.closest('.uaf-field-card');
+ const targetBlock=$(cell).closest('.uaf-block').data('block-id');
+ moveField(state.key,targetBlock,Number(cell.dataset.cell),targetCard?targetCard.dataset.fieldKey:'',e.clientY);
+ suppressFieldClick=true;
+ window.setTimeout(()=>{suppressFieldClick=false;},250);
 });
 $(document).on('dragover','.uaf-cell-canvas',function(e){
  e.preventDefault();
@@ -319,7 +344,7 @@ $(document).on('change','.uaf-block-cells-count,.uaf-block-ratio,.uaf-block-new-
  render();
 });
 $(document).on('click','.uaf-field-card',function(e){
- if($(e.target).closest('button').length)return;
+ if(suppressFieldClick||$(e.target).closest('button').length)return;
  selectedField=$(this).data('field-key');selectedBlock=$(this).closest('.uaf-block').data('block-id');render();
 });
 $(document).on('click','.uaf-field-edit',function(e){e.stopPropagation();selectedField=$(this).closest('.uaf-field-card').data('field-key');render();});
