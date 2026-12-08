@@ -100,12 +100,17 @@ final class UAF_PayBox {
 				);
 			}
 
-			if ( $service_id ) {
-				set_transient( 'uaf_paybox_local_service_registered', 1, 12 * HOUR_IN_SECONDS );
-				delete_transient( self::service_cache_key() );
+			if ( ! $service_id ) {
+				set_transient( 'uaf_paybox_local_service_error', 1, 10 * MINUTE_IN_SECONDS );
+				return;
 			}
+
+			set_transient( 'uaf_paybox_local_service_registered', 1, 12 * HOUR_IN_SECONDS );
+			delete_transient( 'uaf_paybox_local_service_error' );
+			delete_transient( self::service_cache_key() );
 		} catch ( Throwable $error ) {
-			// A later admin request retries registration when Pay Box becomes available.
+			set_transient( 'uaf_paybox_local_service_error', 1, 10 * MINUTE_IN_SECONDS );
+			do_action( 'uaf_paybox_local_service_registration_failed', $error );
 		}
 	}
 
@@ -134,10 +139,17 @@ final class UAF_PayBox {
 			$request->set_body_params( $args );
 		}
 
-		$response = call_user_func(
-			array( '\\UAPM\\PayBox\\UPB_Rest', $routes[ $endpoint ] ),
-			$request
-		);
+		try {
+			$response = call_user_func(
+				array( '\\UAPM\\PayBox\\UPB_Rest', $routes[ $endpoint ] ),
+				$request
+			);
+		} catch ( Throwable $error ) {
+			return new WP_Error(
+				'uaf_paybox_local_exception',
+				uaf_t( 'Локальний Pay Box не зміг обробити запит.', 'The local Pay Box could not process the request.' )
+			);
+		}
 
 		if ( is_wp_error( $response ) ) {
 			return $response;
@@ -413,6 +425,10 @@ final class UAF_PayBox {
 	public static function render_settings() {
 		$account_email = self::account_email();
 		$notice        = sanitize_key( wp_unslash( $_GET['uaf_paybox'] ?? '' ) );
+
+		if ( get_transient( 'uaf_paybox_local_service_error' ) ) {
+			echo '<div class="notice notice-warning inline"><p>' . esc_html( uaf_t( 'Не вдалося зареєструвати послугу UA Forms у локальному Pay Box. Перевірте налаштування UA Project Manager → Pay Box.', 'Could not register the UA Forms service in the local Pay Box. Check UA Project Manager → Pay Box settings.' ) ) . '</p></div>';
+		}
 
 		echo '<hr><h2>' . esc_html( uaf_t( 'UA Forms PRO', 'UA Forms Pro' ) ) . '</h2>';
 		if ( $notice === 'email_saved' ) {
