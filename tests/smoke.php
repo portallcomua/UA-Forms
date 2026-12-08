@@ -190,6 +190,28 @@ $form_settings = UAF_Mailer::get_form_settings($form_id);
 uaf_test_assert($form_settings['email'] === 'forms@example.test', 'A form-specific recipient email overrides the global default.');
 uaf_test_assert($form_settings['subject'] === 'Request {form_title}' && $form_settings['submit_label'] === 'Send request' && $form_settings['success_message'] === 'Request received', 'Per-form subject, submit label and success message are preserved.');
 
+$mail_capture = null;
+$mail_filter = function($pre, $atts) use (&$mail_capture) {
+    $mail_capture = $atts;
+    return true;
+};
+add_filter('pre_wp_mail', $mail_filter, 10, 2);
+$mail_attachment = tempnam(sys_get_temp_dir(), 'uaf-mail-');
+file_put_contents($mail_attachment, 'UA Forms attachment smoke test');
+$mail_sent = UAF_Mailer::send(
+    $form_id,
+    array('Name' => 'Smoke Person', 'Project' => 'Demo project'),
+    array($mail_attachment),
+    'visitor@example.test',
+    array('name' => 'Smoke Person', 'email' => 'visitor@example.test', 'project' => 'Demo project')
+);
+remove_filter('pre_wp_mail', $mail_filter, 10);
+unlink($mail_attachment);
+uaf_test_assert($mail_sent === true && is_array($mail_capture), 'Form notifications are sent through wp_mail.');
+uaf_test_assert($mail_capture['to'] === 'forms@example.test' && $mail_capture['subject'] === 'Request UA Forms smoke test contact form', 'Form-specific recipient and subject placeholders are applied.');
+uaf_test_assert(in_array('Reply-To: visitor@example.test', (array) $mail_capture['headers'], true), 'Form notifications include the visitor Reply-To address.');
+uaf_test_assert(count((array) $mail_capture['attachments']) === 1 && strpos($mail_capture['message'], 'Demo project') !== false, 'Form notifications include submitted values and uploaded file attachments.');
+
 $admin_user = get_user_by('login', 'admin');
 if ($admin_user) {
     wp_set_current_user((int) $admin_user->ID);
