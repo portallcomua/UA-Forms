@@ -98,9 +98,8 @@ final class UAF_Subscriptions {
         }
 
         $confirm_token = wp_generate_password(48, false, false);
-        $unsubscribe_token = wp_generate_password(48, false, false);
         $confirm_hash = hash('sha256', $confirm_token);
-        $unsubscribe_hash = hash('sha256', $unsubscribe_token);
+        $unsubscribe_hash = '';
         $term_ids = array_values(array_filter(array_map('absint', (array) $subscription['term_ids'])));
         $return_url = wp_validate_redirect(wp_get_referer() ?: home_url('/'), home_url('/'));
         $now = current_time('mysql');
@@ -128,6 +127,8 @@ final class UAF_Subscriptions {
         if (!$subscriber_id) {
             return new WP_Error('uaf_subscriber_save', uaf_t('Не вдалося зберегти підписку.', 'Could not save the subscription.'));
         }
+        $unsubscribe_token = hash_hmac('sha256', 'uaf_unsubscribe_' . $subscriber_id, wp_salt('auth'));
+        $wpdb->update($table, array('unsubscribe_hash' => hash('sha256', $unsubscribe_token)), array('id' => $subscriber_id));
 
         $confirm_url = add_query_arg(array('uaf_confirm' => $confirm_token, 'uaf_sub' => $subscriber_id), home_url('/'));
         $body = '<p>' . esc_html(uaf_t('Підтвердіть підписку, натиснувши посилання:', 'Confirm your subscription by opening this link:')) . '</p>';
@@ -278,7 +279,7 @@ final class UAF_Subscriptions {
 
             $token = '';
             // The raw unsubscribe token is generated at subscribe time; derive a stable signed one for this message.
-            $token = hash_hmac('sha256', 'uaf_unsubscribe_' . $subscriber->id . '_' . $subscriber->unsubscribe_hash, wp_salt('auth'));
+            $token = hash_hmac('sha256', 'uaf_unsubscribe_' . $subscriber->id, wp_salt('auth'));
             $unsubscribe_url = add_query_arg(array('uaf_unsubscribe' => $token, 'uaf_sub' => (int) $subscriber->id), home_url('/'));
             $body = '<h2>' . esc_html($title) . '</h2>';
             if ($price !== '') {
