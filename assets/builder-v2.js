@@ -9,9 +9,22 @@ let settings=window.UAFFormSettings||$.extend(true,{},defaults);
 let selectedField=null,selectedBlock=schema.blocks[0]&&schema.blocks[0].id;
 
 function normalizeSchema(value){
- if(value&&Number(value.version)>=2&&Array.isArray(value.blocks))return value;
+ if(value&&Number(value.version)>=2&&Array.isArray(value.blocks)){
+  return {version:2,blocks:value.blocks.map(block=>{
+   const fields=Array.isArray(block.fields)?block.fields:[];
+   const pageBreak=fields.some(field=>field.type==='pagebreak');
+   return Object.assign({},block,{new_page:!!block.new_page||pageBreak,fields:fields.filter(field=>field.type!=='pagebreak')});
+  })};
+ }
  const fields=Array.isArray(value)?value:[];
- return {version:2,blocks:[{id:'b_1',title:'',cells:1,ratio:'',legacy_layout:true,new_page:false,fields:fields.map((f,i)=>Object.assign({cell:0},f))}]};
+ const blocks=[{id:'b_1',title:'',cells:1,ratio:'',legacy_layout:true,new_page:false,fields:[]}];
+ fields.forEach((field,index)=>{
+  if(field&&field.type==='pagebreak'){
+   blocks[blocks.length-1].new_page=true;
+   if(index<fields.length-1)blocks.push({id:'b_'+(blocks.length+1),title:'',cells:1,ratio:'',legacy_layout:true,new_page:false,fields:[]});
+  }else if(field){blocks[blocks.length-1].fields.push(Object.assign({cell:0},field));}
+ });
+ return {version:2,blocks:blocks.filter((block,index)=>block.fields.length||index===0)};
 }
 schema=normalizeSchema(schema);
 settings.subscription=settings.subscription||{post_type:'post',taxonomy:'category',term_ids:[]};
@@ -38,6 +51,7 @@ function currentBlock(){return schema.blocks.find(b=>b.id===selectedBlock)||sche
 function fieldByKey(key){for(const b of schema.blocks){const f=b.fields.find(x=>x.key===key);if(f)return f;}return null;}
 function addField(type,blockId,cell){
  const block=schema.blocks.find(b=>b.id===blockId)||currentBlock();
+ if(type==='pagebreak'){block.new_page=true;render();return;}
  const f={key:makeKey(),type:type,label:fieldLabels[type]||type,placeholder:'',help:'',required:false,default:'',options:[tr('Option 1','Варіант 1'),tr('Option 2','Варіант 2')],mask:'+38 (099) 999-99-99',min:0,max:100000,step:1,file_max_mb:5,allowed_extensions:['pdf','doc','docx','zip','txt','jpg','jpeg','png','webp'],multiple:false,image_id:0,image_url:'',formula:'',cell:Number.isInteger(cell)?cell:0};
  if(type==='heading')f.label=tr('Section heading','Заголовок секції');
  if(type==='paragraph')f.label=tr('Add explanatory text here.','Додайте пояснювальний текст.');
