@@ -24,27 +24,21 @@ fs.mkdirSync(path.join(output, 'assets'), { recursive: true });
 let php = read(path.join(root, 'ua-forms.php'));
 let adminPhp = read(path.join(root, 'includes', 'class-uaf-admin.php'));
 
-// Free keeps all form functionality, but excludes the Pro Pay Box bridge and
-// the private GitHub updater from both the entry point and admin controller.
-php = php.split(String.fromCharCode(10)).filter(line =>
-  !line.includes("if (file_exists(UAF_PATH . 'includes/class-uaf-paybox.php')) {") &&
-  !line.includes("require_once UAF_PATH . 'includes/class-uaf-paybox.php';") &&
-  !line.includes("if (class_exists('UAF_PayBox')) {") &&
-  !line.includes("UAF_PayBox::boot();")
-).join(String.fromCharCode(10));
+// Free keeps every form feature but does not load the Pro payment bridge or updater.
+php = php.replace(
+  /if \(file_exists\(UAF_PATH \. 'includes\/class-uaf-paybox\.php'\)\) \{\s*require_once UAF_PATH \. 'includes\/class-uaf-paybox\.php';\s*\}\s*/g,
+  ''
+);
+php = php.replace(
+  /    if \(class_exists\('UAF_PayBox'\)\) \{\s*UAF_PayBox::boot\(\);\s*\}\s*/g,
+  ''
+);
 
 adminPhp = adminPhp.split(String.fromCharCode(10)).filter(line =>
   !line.includes("add_action('admin_post_uaf_check_updates',[$this,'check_updates']);") &&
   !line.includes("if(file_exists(UAF_PATH.'includes/class-uaf-github-updater.php'))") &&
   !line.includes("if (class_exists('UAF_PayBox')) : UAF_PayBox::render_settings(); endif;")
 ).join(String.fromCharCode(10));
-
-adminPhp = replaceRequired(
-  adminPhp,
-  / public function register_paybox_service\(\)\{[\s\S]*?(?= public function builder\(\))/,
-  '',
-  'Pay Box service registration methods'
-);
 
 const checkStart = adminPhp.indexOf(' public function check_updates(){');
 const checkEnd = adminPhp.indexOf(' public function refresh_projects(){', checkStart);
@@ -54,11 +48,6 @@ adminPhp = adminPhp.slice(0, checkStart) + adminPhp.slice(checkEnd);
 adminPhp = adminPhp.split(String.fromCharCode(10)).filter(line =>
   !line.includes("if(class_exists('UAF_GitHub_Updater')):")
 ).join(String.fromCharCode(10));
-
-const payboxStart = adminPhp.indexOf(' private function get_price(){');
-const classClose = adminPhp.lastIndexOf('\n}');
-if (payboxStart < 0 || classClose < payboxStart) fail('could not locate all Pay Box helper methods');
-adminPhp = adminPhp.slice(0, payboxStart) + adminPhp.slice(classClose);
 
 if (
   /upb_|UAF_PayBox|UAF_GitHub_Updater|class-uaf-github-updater|uaf_pro_user_id|allowed_install|uaf_free_site/.test(php + adminPhp) ||
