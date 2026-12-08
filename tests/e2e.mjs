@@ -67,7 +67,7 @@ try {
   }
   await preview.close();
 
-  page.once('dialog', async dialog => {
+  page.on('dialog', async dialog => {
     if (dialog.type() === 'prompt') await dialog.accept('UA Forms E2E Template');
     else await dialog.accept();
   });
