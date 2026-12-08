@@ -225,7 +225,7 @@ try {
   if (!(await finalStep.locator('input[type="checkbox"]').first().isRequired())) {
     throw new Error('The final-step consent checkbox is not marked as required.');
   }
-  await finalStep.locator('.uaf-captcha').waitFor();
+  await wizard.locator('.uaf-captcha').waitFor();
   await wizard.close();
 
   if (pageErrors.length) throw new Error('Browser JavaScript errors: ' + pageErrors.join(' | '));
