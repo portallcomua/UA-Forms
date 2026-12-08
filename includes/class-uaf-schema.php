@@ -208,6 +208,24 @@ final class UAF_Schema {
     }
 
     /**
+     * Check whether a schema contains a field type.
+     *
+     * @param array  $schema Normalized schema.
+     * @param string $type Field type.
+     * @return bool
+     */
+    public static function has_field_type($schema, $type) {
+        foreach ((array) ($schema['blocks'] ?? array()) as $block) {
+            foreach ((array) ($block['fields'] ?? array()) as $field) {
+                if (($field['type'] ?? '') === $type) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
      * Flatten a v2 schema for compatibility with the legacy renderer.
      *
      * @param array $schema Normalized schema.
