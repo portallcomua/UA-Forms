@@ -42,7 +42,7 @@ function updateMessenger(input){
  if(!value){link.href='#';link.setAttribute('aria-disabled','true');return;}
  link.removeAttribute('aria-disabled');
  if(type==='viber'){
-  const number=value.replace(/[^\\d+]/g,'');
+  const number=value.replace(/[^0-9+]/g,'');
   link.href='viber://chat?number='+encodeURIComponent(number);
  }else{
   const username=value.replace(/^@/,'');
