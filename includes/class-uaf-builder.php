@@ -23,7 +23,7 @@ final class UAF_Builder {
                 wp_send_json_error(array('message' => uaf_t('Форму не знайдено.', 'Form not found.')), 404);
             }
         }
-        $title = sanitize_text_field(wp_unslash($_POST['title'] ?? 'New form'));
+        $title = sanitize_text_field(wp_unslash($_POST['title'] ?? uaf_t('Нова форма', 'New form')));
         $columns = min(4, max(1, absint($_POST['columns'] ?? 2)));
         $raw = json_decode(wp_unslash($_POST['schema'] ?? '[]'), true);
         $schema = UAF_Schema::normalize($raw, $columns);
