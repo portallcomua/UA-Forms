@@ -17,6 +17,8 @@ final class UAF_PayBox {
     public static function boot() {
         add_action('init', array(__CLASS__, 'register_local_service'), 30);
         add_action('admin_post_uaf_paybox_privat_start', array(__CLASS__, 'start_privat_payment'));
+        add_action('admin_post_uaf_paybox_save_email', array(__CLASS__, 'save_account_email'));
+        add_action('admin_post_uaf_paybox_refresh_status', array(__CLASS__, 'refresh_status'));
     }
 
     private static function settings() {
@@ -55,11 +57,7 @@ final class UAF_PayBox {
             return $saved_email;
         }
 
-        $user = wp_get_current_user();
-        if ($user && is_email($user->user_email) && user_can($user, 'manage_options')) {
-            return sanitize_email($user->user_email);
-        }
-
+        // Keep the entitlement identity stable across administrators and WP-Cron requests.
         $email = sanitize_email(get_option('admin_email'));
         return is_email($email) ? $email : '';
     }
@@ -285,6 +283,38 @@ final class UAF_PayBox {
         return !is_wp_error($status) && !empty($status['premium']);
     }
 
+    /**
+     * Save the Freemius purchaser email used by Pay Box entitlement checks.
+     */
+    public static function save_account_email() {
+        if (!current_user_can('manage_options')) {
+            wp_die(esc_html(uaf_t('Недостатньо прав.', 'Forbidden.')), 403);
+        }
+        check_admin_referer('uaf_paybox_save_email');
+        $email = sanitize_email(wp_unslash($_POST['account_email'] ?? ''));
+        if (!is_email($email)) {
+            self::redirect_payment_state('email_invalid');
+        }
+        $old_status_key = self::status_cache_key();
+        $old_service_key = self::service_cache_key();
+        update_option('uaf_paybox_account_email', $email, false);
+        delete_transient($old_status_key);
+        delete_transient($old_service_key);
+        self::redirect_payment_state('email_saved');
+    }
+
+    /**
+     * Force a fresh entitlement lookup after a Freemius checkout or account change.
+     */
+    public static function refresh_status() {
+        if (!current_user_can('manage_options')) {
+            wp_die(esc_html(uaf_t('Недостатньо прав.', 'Forbidden.')), 403);
+        }
+        check_admin_referer('uaf_paybox_refresh_status');
+        $status = self::status(true);
+        self::redirect_payment_state(is_wp_error($status) ? 'refresh_failed' : 'refreshed');
+    }
+
     public static function start_privat_payment() {
         if (!current_user_can('manage_options')) {
             wp_die(esc_html(uaf_t('Недостатньо прав.', 'Forbidden.')), 403);
@@ -372,28 +402,52 @@ final class UAF_PayBox {
     }
 
     public static function render_settings() {
+        $account_email = self::account_email();
+        $notice = sanitize_key(wp_unslash($_GET['uaf_paybox'] ?? ''));
+
+        echo '<hr><h2>' . esc_html(uaf_t('UA Forms PRO', 'UA Forms Pro')) . '</h2>';
+        if ($notice === 'email_saved') {
+            echo '<div class="notice notice-success inline"><p>' . esc_html(uaf_t('Email облікового запису збережено.', 'Account email saved.')) . '</p></div>';
+        } elseif ($notice === 'email_invalid') {
+            echo '<div class="notice notice-error inline"><p>' . esc_html(uaf_t('Вкажіть коректний email облікового запису Freemius.', 'Enter a valid Freemius account email.')) . '</p></div>';
+        } elseif ($notice === 'refreshed') {
+            echo '<div class="notice notice-success inline"><p>' . esc_html(uaf_t('Статус PRO оновлено з Pay Box.', 'Pro status refreshed from Pay Box.')) . '</p></div>';
+        } elseif ($notice === 'refresh_failed') {
+            echo '<div class="notice notice-warning inline"><p>' . esc_html(uaf_t('Не вдалося оновити статус PRO. Перевірте підключення до Pay Box.', 'Could not refresh Pro status. Check the Pay Box connection.')) . '</p></div>';
+        }
+
+        echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="uaf-paybox-account-form">';
+        wp_nonce_field('uaf_paybox_save_email');
+        echo '<input type="hidden" name="action" value="uaf_paybox_save_email">';
+        echo '<p><label for="uaf-paybox-account-email"><strong>' . esc_html(uaf_t('Email облікового запису Freemius', 'Freemius account email')) . '</strong></label><br>';
+        echo '<input id="uaf-paybox-account-email" class="regular-text" type="email" name="account_email" value="' . esc_attr($account_email) . '" required></p>';
+        echo '<p class="description">' . esc_html(uaf_t('Використовується для перевірки покупки PRO. Має збігатися з email покупця у Freemius або з дозволеним email у Pay Box.', 'Used to verify the Pro purchase. It must match the purchaser email in Freemius or an email allowlisted in Pay Box.')) . '</p>';
+        submit_button(uaf_t('Зберегти email', 'Save email'), 'secondary', 'submit', false);
+        echo '</form>';
+
+        echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" class="uaf-paybox-refresh-form">';
+        wp_nonce_field('uaf_paybox_refresh_status');
+        echo '<input type="hidden" name="action" value="uaf_paybox_refresh_status">';
+        submit_button(uaf_t('Оновити статус PRO', 'Refresh Pro status'), 'secondary', 'submit', false);
+        echo '</form>';
+
         $service = self::service();
         if (is_wp_error($service)) {
-            echo '<hr><h2>' . esc_html(uaf_t('UA Forms PRO', 'UA Forms Pro')) . '</h2>';
             echo '<div class="notice notice-warning inline"><p>' . esc_html($service->get_error_message()) . ' <a href="' . esc_url(UAF_URL_UAPM) . '" target="_blank" rel="noopener noreferrer">' . esc_html(uaf_t('Відкрити UA Project Manager', 'Open UA Project Manager')) . '</a></p></div>';
             return;
         }
         if (empty($service['enabled'])) {
-            echo '<hr><h2>' . esc_html(uaf_t('UA Forms PRO', 'UA Forms Pro')) . '</h2>';
             echo '<div class="notice notice-warning inline"><p>' . esc_html(uaf_t('Послугу UA Forms вимкнено в UA Project Manager → Pay Box.', 'The UA Forms service is disabled in UA Project Manager → Pay Box.')) . '</p></div>';
             return;
         }
 
-        echo '<hr><h2>' . esc_html(uaf_t('UA Forms PRO', 'UA Forms Pro')) . '</h2>';
         self::render_privat_request();
-
         $status = self::status();
         if (is_wp_error($status)) {
             echo '<div class="notice notice-warning inline"><p>' . esc_html($status->get_error_message()) . '</p></div>';
             return;
         }
         $is_premium = !empty($status['premium']);
-        $notice = sanitize_key(wp_unslash($_GET['uaf_paybox'] ?? ''));
 
         if ($is_premium) {
             if (!empty($status['lifetime'])) {
@@ -410,16 +464,13 @@ final class UAF_PayBox {
         if ($notice === 'unavailable') {
             echo '<div class="notice notice-warning inline"><p>' . esc_html(uaf_t('Не вдалося створити платіж. Перевірте доступність оплати в UA Project Manager → Pay Box.', 'Payment could not be created. Check payment availability in UA Project Manager → Pay Box.')) . '</p></div>';
         }
-
         if (!empty($service['price'])) {
             echo '<p><strong>' . esc_html(uaf_t('Вартість PRO:', 'Pro price:')) . '</strong> ' . esc_html($service['price']) . '</p>';
         }
-
         $payment_mode = sanitize_key($service['payment_mode'] ?? 'freemius');
         if (in_array($payment_mode, array('freemius', 'both'), true) && !empty($service['checkout_url'])) {
             echo '<p><a class="button button-primary" href="' . esc_url($service['checkout_url']) . '" target="_blank" rel="noopener noreferrer">' . esc_html(uaf_t('Придбати PRO через Freemius', 'Buy Pro with Freemius')) . '</a></p>';
         }
-
         if (in_array($payment_mode, array('privat', 'both'), true) && !empty($service['privat_enabled'])) {
             echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '">';
             wp_nonce_field('uaf_paybox_privat_start');
@@ -433,6 +484,5 @@ final class UAF_PayBox {
             submit_button(uaf_t('Оплатити через Приват Конверт', 'Pay with Privat Envelope'), 'secondary', 'submit', false);
             echo '</form>';
         }
-
     }
 }
