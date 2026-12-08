@@ -17,6 +17,12 @@ final class UAF_Builder {
         }
 
         $id = absint($_POST['id'] ?? 0);
+        if ($id) {
+            $existing = get_post($id);
+            if (!$existing || $existing->post_type !== 'uaf_form') {
+                wp_send_json_error(array('message' => uaf_t('Форму не знайдено.', 'Form not found.')), 404);
+            }
+        }
         $title = sanitize_text_field(wp_unslash($_POST['title'] ?? 'New form'));
         $columns = min(4, max(1, absint($_POST['columns'] ?? 2)));
         $raw = json_decode(wp_unslash($_POST['schema'] ?? '[]'), true);
