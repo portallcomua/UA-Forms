@@ -86,7 +86,7 @@ final class UAF_Integrations {
             ));
         }
 
-        $response = wp_remote_get($hub . '/wp-json/uapm/v1/projects', array(
+        $response = wp_safe_remote_get($hub . '/wp-json/uapm/v1/projects', array(
             'timeout' => 12,
             'redirection' => 3,
             'headers' => array('Accept' => 'application/json'),
