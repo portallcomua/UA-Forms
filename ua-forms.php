@@ -203,7 +203,40 @@ final class UA_Forms {
   <script>window.UAFInitialSchema=<?php echo wp_json_encode($initial_schema);?>;window.UAFFormId=<?php echo (int)$id;?>;window.UAFTemplateId=<?php echo (int)$template_id;?>;window.UAFTemplateEdit=<?php echo $is_template_edit?'true':'false';?>;window.UAFFormSettings=<?php echo wp_json_encode($initial_settings);?>;</script><?php
   echo $this->translate_output(ob_get_clean());
  }
- public function templates(){if(!current_user_can('manage_options'))return;ob_start();echo '<div class="wrap"><h1>UA Forms templates</h1><p>Save a configured form as a reusable template from the builder. Templates are stored on this website.</p><p><a class="button button-primary" href="'.esc_url(admin_url('admin.php?page=ua-forms')).'">Open builder</a></p><ul>';foreach(get_posts(['post_type'=>self::TEMPLATE,'numberposts'=>-1]) as $t)echo '<li>'.esc_html($t->post_title).'</li>';echo '</ul></div>';echo $this->translate_output(ob_get_clean());}
+ public function templates(){
+  if(!current_user_can('manage_options'))return;
+  $templates=get_posts(array('post_type'=>self::TEMPLATE,'post_status'=>'publish','numberposts'=>-1,'orderby'=>'title','order'=>'ASC'));
+  echo '<div class="wrap uaf-admin"><h1>'.esc_html($this->message('UA Forms templates','Шаблони UA Forms')).'</h1>';
+  echo '<p><a class="button button-primary" href="'.esc_url(admin_url('admin.php?page=ua-forms')).'">'.esc_html($this->message('Create blank form','Створити порожню форму')).'</a></p>';
+  echo '<div class="uaf-template-cards">';
+  foreach($templates as $template){
+   $id=(int)$template->ID;
+   $schema=$this->raw_schema($id);
+   $fields=UAF_Schema::flatten($schema);
+   $builtin=(bool)get_post_meta($id,'_uaf_builtin_key',true);
+   $settings=get_post_meta($id,'_uaf_form_settings',true);
+   echo '<article class="uaf-template-card"><div class="uaf-template-card-preview">';
+   foreach(array_slice($fields,0,6) as $field){
+    $type=$field['type']??'text';$label=$field['label']??ucfirst($type);
+    if($type==='heading')echo '<strong>'.esc_html($label).'</strong>';
+    elseif($type==='paragraph')echo '<small>'.esc_html(wp_trim_words($label,8)).'</small>';
+    elseif($type==='divider')echo '<hr>';
+    elseif($type==='pagebreak')echo '<span class="uaf-template-step">'.esc_html($this->message('Next step','Наступний крок')).'</span>';
+    else echo '<span class="uaf-template-preview-field"><small>'.esc_html($label).'</small><i></i></span>';
+   }
+   echo '</div><div class="uaf-template-card-body"><h2>'.esc_html($template->post_title).'</h2><p>'.esc_html(count($fields).' '.$this->message('fields','полів')).' · '.esc_html($builtin?$this->message('Built-in','Вбудований'):$this->message('My template','Мій шаблон')).'</p>';
+   $dependencies=UAF_Integrations::check_dependencies(array('schema'=>$schema,'settings'=>$settings));
+   foreach($dependencies as $dependency)echo '<div class="notice notice-warning inline"><p>'.esc_html($dependency['message']).' <a href="'.esc_url($dependency['install_url']).'">'.esc_html($this->message('Install / connect','Встановити / підключити')).'</a></p></div>';
+   echo '<p><a class="button button-primary" href="'.esc_url(admin_url('admin.php?page=ua-forms&use_template='.$id)).'">'.esc_html($this->message('Use template','Створити форму')).'</a>';
+   if(!$builtin){
+    echo ' <a class="button" href="'.esc_url(admin_url('admin.php?page=ua-forms&edit_template='.$id)).'">'.esc_html($this->message('Edit template','Редагувати')).'</a>';
+    $delete=wp_nonce_url(admin_url('admin-post.php?action=uaf_delete_template&template_id='.$id),'uaf_delete_template_'.$id);
+    echo ' <a class="button-link-delete" href="'.esc_url($delete).'" onclick="return confirm(\''.esc_js($this->message('Delete this template?','Видалити цей шаблон?')).'\')">'.esc_html($this->message('Delete','Видалити')).'</a>';
+   }
+   echo '</p></div></article>';
+  }
+  echo '</div></div>';
+ }
  public function submissions(){if(!current_user_can('manage_options'))return;ob_start();$items=get_posts(['post_type'=>'uaf_submission','numberposts'=>50,'post_status'=>'private']);echo '<div class="wrap"><h1>Form submissions</h1><table class="widefat striped"><thead><tr><th>Date</th><th>Form</th><th>Details</th></tr></thead><tbody>';foreach($items as $p)echo '<tr><td>'.esc_html($p->post_date).'</td><td>'.esc_html(get_post_meta($p->ID,'_uaf_form_title',true)).'</td><td><pre>'.esc_html(get_post_meta($p->ID,'_uaf_data',true)).'</pre></td></tr>';echo '</tbody></table></div>';echo $this->translate_output(ob_get_clean());}
  public function shortcode($atts){
   $this->front_register();
