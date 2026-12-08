@@ -147,6 +147,44 @@ $form_settings = UAF_Mailer::get_form_settings($form_id);
 uaf_test_assert($form_settings['email'] === 'forms@example.test', 'A form-specific recipient email overrides the global default.');
 uaf_test_assert($form_settings['subject'] === 'Request {form_title}' && $form_settings['submit_label'] === 'Send request' && $form_settings['success_message'] === 'Request received', 'Per-form subject, submit label and success message are preserved.');
 
+$admin_user = get_user_by('login', 'admin');
+if ($admin_user) {
+    wp_set_current_user((int) $admin_user->ID);
+    $submission_ids = array();
+    for ($n = 1; $n <= 25; $n++) {
+        $submission_id = wp_insert_post(array(
+            'post_type' => 'uaf_submission',
+            'post_status' => 'private',
+            'post_title' => 'UA Forms submission test ' . $n,
+        ), true);
+        update_post_meta($submission_id, '_uaf_form_id', (int) $form_id);
+        update_post_meta($submission_id, '_uaf_form_title', 'UA Forms smoke test contact form');
+        update_post_meta($submission_id, '_uaf_data', array(
+            'Name' => 'Smoke Person ' . $n,
+            'Email' => 'smoke-person-' . $n . '@example.test',
+            'Message' => 'Submission archive test',
+        ));
+        $submission_ids[] = (int) $submission_id;
+    }
+    $old_get = $_GET;
+    $_GET = array('paged' => 1);
+    ob_start();
+    UA_Forms::instance()->submissions();
+    $submission_html = ob_get_clean();
+    uaf_test_assert(substr_count($submission_html, 'class="uaf-submission-check"') === 20, 'The submissions archive paginates at 20 records.');
+    uaf_test_assert(strpos($submission_html, 'Export CSV') !== false && strpos($submission_html, 'Search submission values') !== false, 'The submissions archive exposes search and CSV export.');
+    $_GET = array('view' => $submission_ids[0]);
+    ob_start();
+    UA_Forms::instance()->submissions();
+    $detail_html = ob_get_clean();
+    uaf_test_assert(strpos($detail_html, 'Smoke Person 1') !== false && strpos($detail_html, 'smoke-person-1@example.test') !== false, 'A submission opens in a readable field/value detail view.');
+    $_GET = $old_get;
+    foreach ($submission_ids as $submission_id) {
+        wp_delete_post($submission_id, true);
+    }
+    wp_set_current_user(0);
+}
+
 $project_filter = function($pre, $args, $url) {
     if (strpos($url, '/wp-json/uapm/v1/projects') === false) {
         return $pre;
