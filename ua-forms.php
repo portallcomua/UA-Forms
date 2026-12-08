@@ -242,6 +242,42 @@ final class UA_Forms {
   foreach($rows as $row){$line=array();foreach($columns as $column){if($column==='Date')$line[]=get_the_date('Y-m-d H:i',$row[0]);elseif($column==='Form')$line[]=get_post_meta($row[0]->ID,'_uaf_form_title',true);else{$value=$row[1][$column]??'';$line[]=is_array($value)?implode(', ',$value):(string)$value;}}fputcsv($out,$line);}
   fclose($out);exit;
  }
+ public function subscribers(){
+  if(!current_user_can('manage_options'))return;
+  global $wpdb;
+  $table=$wpdb->prefix.'uaf_subscribers';
+  $page=max(1,absint($_GET['paged']??1));$per_page=20;$offset=($page-1)*$per_page;
+  $status=sanitize_key($_GET['status']??'');$form_id=absint($_GET['form_id']??0);$search=sanitize_email(wp_unslash($_GET['s']??''));
+  $where='WHERE 1=1';$params=array();
+  if(in_array($status,array('pending','active','unsubscribed'),true)){$where.=' AND status=%s';$params[]=$status;}
+  if($form_id){$where.=' AND form_id=%d';$params[]=$form_id;}
+  if($search!==''){$where.=' AND email LIKE %s';$params[]='%'.$wpdb->esc_like($search).'%';}
+  $count_sql="SELECT COUNT(*) FROM {$table} {$where}";
+  $total=(int)($params?$wpdb->get_var($wpdb->prepare($count_sql,$params)):$wpdb->get_var($count_sql));
+  $list_sql="SELECT * FROM {$table} {$where} ORDER BY created_at DESC LIMIT %d OFFSET %d";
+  $list_params=array_merge($params,array($per_page,$offset));
+  $items=$wpdb->get_results($wpdb->prepare($list_sql,$list_params));
+  $forms=get_posts(array('post_type'=>self::FORM,'post_status'=>'publish','numberposts'=>-1));
+  echo '<div class="wrap"><h1>'.esc_html($this->message('Email subscribers','Підписники')).'</h1>';
+  echo '<form method="get" class="uaf-submission-filters"><input type="hidden" name="page" value="uaf-subscribers"><input type="search" name="s" value="'.esc_attr($search).'" placeholder="'.esc_attr($this->message('Search email','Пошук email')).'"><select name="form_id"><option value="0">'.esc_html($this->message('All forms','Усі форми')).'</option>';
+  foreach($forms as $form)echo '<option value="'.(int)$form->ID.'" '.selected($form_id,(int)$form->ID,false).'>'.esc_html($form->post_title).'</option>';
+  echo '</select><select name="status"><option value="">'.esc_html($this->message('All statuses','Усі статуси')).'</option>';
+  foreach(array('pending'=>$this->message('Pending','Очікує підтвердження'),'active'=>$this->message('Active','Активний'),'unsubscribed'=>$this->message('Unsubscribed','Відписаний')) as $key=>$label)echo '<option value="'.esc_attr($key).'" '.selected($status,$key,false).'>'.esc_html($label).'</option>';
+  echo '</select><button class="button">'.esc_html($this->message('Filter','Фільтрувати')).'</button></form>';
+  echo '<table class="widefat striped"><thead><tr><th>Email</th><th>'.esc_html($this->message('Form','Форма')).'</th><th>'.esc_html($this->message('Source','Джерело')).'</th><th>'.esc_html($this->message('Categories','Категорії')).'</th><th>'.esc_html($this->message('Status','Статус')).'</th><th>'.esc_html($this->message('Created','Створено')).'</th></tr></thead><tbody>';
+  if($items){
+   foreach($items as $item){
+    $term_ids=json_decode((string)$item->term_ids,true);$category_label=$this->message('All categories','Усі категорії');
+    if(is_array($term_ids)&&$term_ids){$term_objects=get_terms(array('taxonomy'=>$item->taxonomy,'include'=>array_map('absint',$term_ids),'hide_empty'=>false));if(!is_wp_error($term_objects)&&$term_objects)$category_label=implode(', ',wp_list_pluck($term_objects,'name'));}
+    $status_label=array('pending'=>$this->message('Pending','Очікує підтвердження'),'active'=>$this->message('Active','Активний'),'unsubscribed'=>$this->message('Unsubscribed','Відписаний'))[$item->status]??$item->status;
+    echo '<tr><td>'.esc_html($item->email).'</td><td>'.esc_html(get_the_title((int)$item->form_id)).'</td><td>'.esc_html($item->post_type).'</td><td>'.esc_html($category_label).'</td><td>'.esc_html($status_label).'</td><td>'.esc_html($item->created_at).'</td></tr>';
+   }
+  }else echo '<tr><td colspan="6">'.esc_html($this->message('No subscribers found.','Підписників не знайдено.')).'</td></tr>';
+  echo '</tbody></table>';
+  $pages=(int)ceil($total/$per_page);
+  if($pages>1)echo '<div class="tablenav"><div class="tablenav-pages">'.wp_kses_post(paginate_links(array('base'=>add_query_arg('paged','%#%'),'format'=>'','current'=>$page,'total'=>$pages))).'</div></div>';
+  echo '</div>';
+ }
  public function settings(){
   if(!current_user_can('manage_options'))return;
   $s=$this->settings_data();
