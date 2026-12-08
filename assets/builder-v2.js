@@ -220,8 +220,8 @@ function saveForm(){
   window.UAFFormId=r.data.id;$('#uaf-shortcode').text(r.data.shortcode);$('#uaf-status').text(tr('Saved','Збережено'));
   const url=new URL(window.location.href);url.searchParams.set('form',r.data.id);url.searchParams.delete('use_template');history.replaceState({},'',url.toString());
   let $row=$('#uaf-forms-list').find('tr[data-form-id="'+r.data.id+'"]');
-  if(!$row.length){$row=$('<tr data-form-id="'+r.data.id+'"><td class="uaf-list-name"></td><td><code class="uaf-list-shortcode"></code> <button type="button" class="button-link uaf-copy-shortcode">'+tr('Copy','Копіювати')+'</button></td><td><a class="uaf-list-edit"></a></td></tr>');$('#uaf-forms-list').prepend($row);}
-  $row.find('.uaf-list-name').text($('#uaf-title').val());$row.find('.uaf-list-shortcode').text(r.data.shortcode);$row.find('.uaf-copy-shortcode').attr('data-copy-shortcode',r.data.shortcode);$row.find('.uaf-list-edit').attr('href',url.toString()).text(tr('Edit','Редагувати'));
+  if(!$row.length){$row=$('<tr data-form-id="'+r.data.id+'"><td class="uaf-list-name"></td><td><code class="uaf-list-shortcode"></code> <button type="button" class="button-link uaf-copy-shortcode">'+tr('Copy','Копіювати')+'</button></td><td class="uaf-list-dependencies"></td><td><a class="uaf-list-edit"></a></td></tr>');$('#uaf-forms-list').prepend($row);}
+  $row.find('.uaf-list-name').text($('#uaf-title').val());$row.find('.uaf-list-shortcode').text(r.data.shortcode);$row.find('.uaf-copy-shortcode').attr('data-copy-shortcode',r.data.shortcode);const deps=r.data.dependencies||[];$row.find('.uaf-list-dependencies').html(deps.length?deps.map(item=>'<span class="uaf-dependency-warning">'+esc(item.message)+'</span> <a href="'+esc(item.install_url)+'">'+tr('Install','Встановити')+'</a>').join('<br>'):'—');$row.find('.uaf-list-edit').attr('href',url.toString()).text(tr('Edit','Редагувати'));
   return r;
  }).catch(e=>{$('#uaf-status').text(e.message||tr('Save failed','Не вдалося зберегти'));throw e;}).always(()=> $button.prop('disabled',false));
 }
