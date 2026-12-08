@@ -283,7 +283,17 @@ $(document).on('click','.uaf-template-preview',function(){
  if(schema.blocks.some(b=>b.fields.length)&&!confirm(tr('Replace the current form with this template?','Замінити поточну форму цим шаблоном?')))return;
  schema=normalizeSchema(raw);settings=opts||settings;selectedField=null;selectedBlock=schema.blocks[0]&&schema.blocks[0].id;$('#uaf-title').val(title||'');render();
 });
-$(document).on('click','#uaf-preview',function(){saveForm().then(r=>{const url=new URL(UAFAdmin.previewUrl||window.location.href);url.searchParams.set('form',r.data.id);url.searchParams.set('uaf_preview','1');window.open(url.toString(),'_blank','noopener');}).catch(()=>{});});
+$(document).on('click','#uaf-preview',function(){
+ const previewWindow=window.open('about:blank','_blank');
+ if(!previewWindow){status(tr('Allow pop-ups to preview this form.','Дозвольте спливаючі вікна для попереднього перегляду форми.'));return;}
+ previewWindow.opener=null;
+ saveForm().then(r=>{
+  const url=new URL(UAFAdmin.previewUrl||window.location.href);
+  url.searchParams.set('form',r.data.id);
+  url.searchParams.set('uaf_preview','1');
+  previewWindow.location.href=url.toString();
+ }).catch(()=>previewWindow.close());
+});
 $(document).on('click','#uaf-image-select',function(e){
  e.preventDefault();if(!window.wp||!wp.media)return;const frame=wp.media({title:tr('Choose image','Виберіть зображення'),button:{text:tr('Use image','Використати')},library:{type:'image'},multiple:false});
  frame.on('select',function(){const item=frame.state().get('selection').first().toJSON(),f=fieldByKey(selectedField);if(f){f.image_id=item.id;f.image_url=item.url;render();}});frame.open();
