@@ -49,11 +49,16 @@ try {
     page.locator('.uaf-block[data-block-id="' + firstBlockId + '"] .uaf-field-handle').first(),
     page.locator('.uaf-block[data-block-id="' + secondBlockId + '"] .uaf-cell-canvas[data-cell="0"]')
   );
-  await page.waitForFunction(({ firstId, secondId }) => {
-    const first = document.querySelector('.uaf-block[data-block-id="' + firstId + '"]');
-    const second = document.querySelector('.uaf-block[data-block-id="' + secondId + '"]');
-    return first && second && first.querySelectorAll('.uaf-field-card').length === 2 && second.querySelectorAll('.uaf-field-card').length === 1;
-  }, { firstId: firstBlockId, secondId: secondBlockId });
+  await page.waitForTimeout(300);
+  const dragDebug = await page.evaluate(({ firstId, secondId }) => ({
+    debug: window.UAFDragDebug || null,
+    first: document.querySelector('.uaf-block[data-block-id="' + firstId + '"]')?.querySelectorAll('.uaf-field-card').length,
+    second: document.querySelector('.uaf-block[data-block-id="' + secondId + '"]')?.querySelectorAll('.uaf-field-card').length
+  }), { firstId: firstBlockId, secondId: secondBlockId });
+  console.log('Field drag diagnostic:', JSON.stringify(dragDebug));
+  if (dragDebug.first !== 2 || dragDebug.second !== 1) {
+    throw new Error('Field drag did not move the field: ' + JSON.stringify(dragDebug));
+  }
 
   await page.fill('#uaf-title', 'UA Forms E2E Form');
   let navigations = 0;
