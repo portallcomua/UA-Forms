@@ -128,7 +128,7 @@ function renderProperties(){
   h+='</select></label>';
   h+='<label>'+tr('Default value','Значення за замовчуванням')+'<input id="uaf-prop-default" value="'+esc(f.default||'')+'"></label>';
  }
- if(['phone','viber','telegram'].includes(f.type))h+='<label>'+tr('Phone mask (9 = digit)','Маска телефону (9 = цифра)')+'<input id="uaf-prop-mask" value="'+esc(f.mask||'+38 (099) 999-99-99')+'"></label>';
+ if(['phone','viber'].includes(f.type))h+='<label>'+tr('Phone mask (9 = digit)','Маска телефону (9 = цифра)')+'<input id="uaf-prop-mask" value="'+esc(f.mask||'+38 (099) 999-99-99')+'"></label>';
  if(['select','radio','checkbox'].includes(f.type))h+='<label>'+tr('Options (one per line)','Варіанти (по одному в рядку)')+'<textarea id="uaf-prop-options">'+esc((f.options||[]).join('\n'))+'</textarea></label>';
  if(f.type==='select')h+='<label><input id="uaf-prop-multiple" type="checkbox" '+(f.multiple?'checked':'')+'> '+tr('Allow multiple selection','Дозволити множинний вибір')+'</label>';
  if(['number','calculator'].includes(f.type))h+='<label>'+tr('Minimum','Мінімум')+'<input id="uaf-prop-min" type="number" value="'+(f.min??0)+'"></label><label>'+tr('Maximum','Максимум')+'<input id="uaf-prop-max" type="number" value="'+(f.max??100000)+'"></label><label>'+tr('Step','Крок')+'<input id="uaf-prop-step" type="number" value="'+(f.step??1)+'"></label>';
