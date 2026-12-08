@@ -447,6 +447,7 @@ final class UAF_Mailer {
             'post_title' => 'Submission ' . current_time('mysql'),
         ), true);
         if (is_wp_error($submission_id) || !$submission_id) {
+            foreach ($files as $uploaded_file) if (!empty($uploaded_file['path']) && is_file($uploaded_file['path'])) @unlink($uploaded_file['path']);
             wp_send_json_error(array('message' => uaf_t('Не вдалося зберегти заявку.', 'Could not save the submission.')), 500);
         }
         update_post_meta($submission_id, '_uaf_form_id', $form_id);
