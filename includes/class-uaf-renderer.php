@@ -59,6 +59,7 @@ final class UAF_Renderer {
         ?>
         <form class="uaf-form" data-form="<?php echo esc_attr($form_id); ?>" data-success-message="<?php echo esc_attr($settings['success_message']); ?>" enctype="multipart/form-data">
             <?php self::subscription_notice(); ?>
+            <?php if ($has_subscription) self::subscription_info($settings); ?>
             <div class="uaf-form-grid">
                 <?php foreach ($schema['blocks'] as $block) : ?>
                     <?php self::render_block($block); ?>
@@ -246,6 +247,40 @@ final class UAF_Renderer {
             }
         }
         return false;
+    }
+
+    /**
+     * Explain which content categories a visitor is subscribing to.
+     *
+     * @param array $settings Form settings.
+     */
+    private static function subscription_info($settings) {
+        $subscription = is_array($settings['subscription'] ?? null) ? $settings['subscription'] : array();
+        $post_type = sanitize_key($subscription['post_type'] ?? 'post');
+        $source_labels = array(
+            'post' => uaf_t('нові записи', 'new posts'),
+            'product' => uaf_t('нові товари', 'new products'),
+            'hp_listing' => uaf_t('нові оголошення', 'new listings'),
+        );
+        $taxonomies = array('post' => 'category', 'product' => 'product_cat', 'hp_listing' => 'hp_listing_category');
+        $source = $source_labels[$post_type] ?? $source_labels['post'];
+        $term_ids = array_values(array_filter(array_map('absint', (array) ($subscription['term_ids'] ?? array()))));
+        $category_text = uaf_t('усі категорії', 'all categories');
+        if ($term_ids && isset($taxonomies[$post_type]) && taxonomy_exists($taxonomies[$post_type])) {
+            $terms = get_terms(array(
+                'taxonomy' => $taxonomies[$post_type],
+                'include' => $term_ids,
+                'hide_empty' => false,
+            ));
+            if (!is_wp_error($terms) && $terms) {
+                $category_text = implode(', ', wp_list_pluck($terms, 'name'));
+            }
+        }
+        echo '<p class="uaf-subscription-info">' . esc_html(sprintf(
+            uaf_t('Підписка на %1$s: %2$s.', 'Subscription to %1$s: %2$s.'),
+            $source,
+            $category_text
+        )) . '</p>';
     }
 
     /**
