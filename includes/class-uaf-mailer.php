@@ -158,14 +158,14 @@ final class UAF_Mailer {
      */
     public static function download_submission_file() {
         if (!current_user_can('manage_options')) {
-            wp_die('Forbidden', '', array('response' => 403));
+            wp_die(esc_html(uaf_t('Недостатньо прав.', 'You do not have permission to download this file.')), '', array('response' => 403));
         }
         $submission_id = absint($_GET['submission_id'] ?? 0);
         $index = absint($_GET['file_index'] ?? 0);
         check_admin_referer('uaf_download_file_' . $submission_id . '_' . $index);
         $submission = get_post($submission_id);
         if (!$submission || $submission->post_type !== 'uaf_submission') {
-            wp_die('File not found', '', array('response' => 404));
+            wp_die(esc_html(uaf_t('Файл не знайдено.', 'File not found.')), '', array('response' => 404));
         }
         $files = get_post_meta($submission_id, '_uaf_files', true);
         $file = is_array($files) ? ($files[$index] ?? null) : null;
@@ -173,7 +173,7 @@ final class UAF_Mailer {
         $base = realpath(trailingslashit($uploads['basedir']) . 'ua-forms');
         $path = is_array($file) ? realpath($file['path'] ?? '') : false;
         if (!$base || !$path || strpos($path, $base . DIRECTORY_SEPARATOR) !== 0 || !is_file($path) || !is_readable($path)) {
-            wp_die('File not found', 404);
+            wp_die(esc_html(uaf_t('Файл не знайдено.', 'File not found.')), '', array('response' => 404));
         }
         $name = sanitize_file_name($file['name'] ?? basename($path));
         $mime = sanitize_mime_type($file['mime'] ?? 'application/octet-stream');
