@@ -47,8 +47,15 @@ final class UAF_GitHub_Updater {
 
     public function check_now() {
         delete_transient('uaf_github_update_manifest');
-        if (class_exists('UAF_PayBox')) {
-            UAF_PayBox::status(true);
+        if (!class_exists('UAF_PayBox')) {
+            return new WP_Error('uaf_pro_payment_unavailable', uaf_t('Модуль оплати UA Forms PRO недоступний.', 'UA Forms Pro payment module is unavailable.'));
+        }
+        $license = UAF_PayBox::status(true);
+        if (is_wp_error($license)) {
+            return $license;
+        }
+        if (empty($license['premium'])) {
+            return new WP_Error('uaf_pro_license_required', uaf_t('Для оновлень UA Forms PRO потрібна активна ліцензія Pay Box.', 'An active Pay Box entitlement is required for UA Forms Pro updates.'));
         }
         $manifest = $this->manifest(true);
         delete_site_transient('update_plugins');
