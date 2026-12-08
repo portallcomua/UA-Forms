@@ -27,7 +27,44 @@ try {
   if (firstCellCount !== 1 || secondCellCount !== 1) {
     throw new Error('Clicked fields were not placed in the first free cells.');
   }
+
+  const firstBlock = page.locator('.uaf-block').first();
+  await firstBlock.locator('.uaf-block-cells-count').selectOption('4');
+  if (await page.locator('.uaf-block').first().locator('.uaf-cell-canvas').count() !== 4) {
+    throw new Error('A block did not render all four configured cells.');
+  }
+  await page.locator('.uaf-block').first().locator('.uaf-block-cells-count').selectOption('2');
+  await page.locator('.uaf-block').first().locator('.uaf-block-ratio').selectOption('33/67');
+  if (await page.locator('.uaf-block').first().locator('.uaf-block-ratio').inputValue() !== '33/67') {
+    throw new Error('The two-cell 33/67 width ratio was not retained.');
+  }
+
+  await page.locator('.uaf-block').first().locator('.uaf-field-card').first().locator('.uaf-field-edit').click();
+  await page.locator('#uaf-prop-label').fill('Full name');
+  await page.locator('#uaf-prop-placeholder').fill('Enter full name');
+  await page.locator('#uaf-prop-required').check();
+  const emailCard = page.locator('.uaf-block').first().locator('.uaf-field-card').filter({ hasText: 'Email' }).first();
+  await emailCard.locator('.uaf-field-duplicate').click();
+  if (await page.locator('.uaf-block').first().locator('.uaf-field-card').count() !== 3) {
+    throw new Error('Duplicating a field did not create a separate field.');
+  }
+  await page.locator('.uaf-block').first().locator('.uaf-field-card').last().locator('.uaf-field-delete').click();
+  if (await page.locator('.uaf-block').first().locator('.uaf-field-card').count() !== 2) {
+    throw new Error('Deleting a duplicated field did not remove only that field.');
+  }
+
   await page.locator('#uaf-add-block').click();
+  await page.locator('.uaf-block').nth(1).locator('.uaf-block-duplicate').click();
+  const duplicateBlockId = await page.locator('.uaf-block').nth(2).getAttribute('data-block-id');
+  await page.locator('.uaf-block[data-block-id="' + duplicateBlockId + '"] .uaf-block-up').click();
+  const reorderedBlockIds = await page.locator('.uaf-block').evaluateAll(blocks => blocks.map(block => block.dataset.blockId));
+  if (reorderedBlockIds[1] !== duplicateBlockId) {
+    throw new Error('Moving a block up did not change the block order.');
+  }
+  await page.locator('.uaf-block[data-block-id="' + duplicateBlockId + '"] .uaf-block-delete').click();
+  if (await page.locator('.uaf-block').count() !== 2) {
+    throw new Error('Deleting a duplicated block did not restore the original block count.');
+  }
   const blockIds = await page.locator('.uaf-block').evaluateAll(blocks => blocks.map(block => block.dataset.blockId));
   const firstBlockId = blockIds[0];
   const secondBlockId = blockIds[1];
@@ -71,6 +108,10 @@ try {
   }
 
   await page.fill('#uaf-title', 'UA Forms E2E Form');
+  await page.locator('#uaf-setting-email').fill('forms@example.test');
+  await page.locator('#uaf-setting-subject').fill('E2E request from {form_title}');
+  await page.locator('#uaf-setting-submit').fill('Send inquiry');
+  await page.locator('#uaf-setting-success').fill('Request received');
   const documentStartTime = await page.evaluate(() => performance.timeOrigin);
   await page.locator('#uaf-save').click();
   await page.waitForFunction(() => {
@@ -81,12 +122,25 @@ try {
   const documentEndTime = await page.evaluate(() => performance.timeOrigin);
   if (documentStartTime !== documentEndTime) throw new Error('Saving the form unexpectedly reloaded the page.');
 
+  await page.reload();
+  await page.locator('#uaf-title').waitFor();
+  if (await page.locator('#uaf-setting-email').inputValue() !== 'forms@example.test'
+    || await page.locator('#uaf-setting-subject').inputValue() !== 'E2E request from {form_title}'
+    || await page.locator('#uaf-setting-submit').inputValue() !== 'Send inquiry'
+    || await page.locator('#uaf-setting-success').inputValue() !== 'Request received') {
+    throw new Error('Per-form email and success settings were not persisted after reload.');
+  }
+
   const popupPromise = page.waitForEvent('popup');
   await page.locator('#uaf-preview').click();
   const preview = await popupPromise;
   await preview.locator('form.uaf-form').waitFor();
   if (!(await preview.locator('input[type="email"][name^="uaf_fields["]').count())) {
     throw new Error('The saved form preview does not contain its email field.');
+  }
+  if ((await preview.locator('.uaf-submit').innerText()) !== 'Send inquiry'
+    || (await preview.locator('form.uaf-form').getAttribute('data-success-message')) !== 'Request received') {
+    throw new Error('The form preview does not use its saved submit label and success message.');
   }
   await preview.close();
 
@@ -105,6 +159,10 @@ try {
   const customTemplate = page.locator('.uaf-template-card').filter({ hasText: 'UA Forms E2E Template' });
   await customTemplate.getByRole('link', { name: 'Edit template' }).click();
   await page.waitForURL(url => url.searchParams.has('edit_template'));
+  if (await page.locator('#uaf-setting-email').inputValue() !== 'forms@example.test'
+    || await page.locator('#uaf-setting-submit').inputValue() !== 'Send inquiry') {
+    throw new Error('Saving a custom template did not preserve its form settings.');
+  }
   await page.locator('#uaf-title').fill('UA Forms E2E Template Edited');
   await page.locator('#uaf-save').click();
   await page.waitForFunction(() => /saved|збережено/i.test(document.querySelector('#uaf-status')?.textContent || ''));
@@ -153,6 +211,21 @@ try {
   if (!(await wizard.locator('.uaf-page-count').innerText()).includes('Step 2 of 3')) {
     throw new Error('The multi-page form did not advance after valid contact details.');
   }
+  await wizard.locator('.uaf-next').click();
+  if (!(await wizard.locator('.uaf-page-count').innerText()).includes('Step 2 of 3')) {
+    throw new Error('The wizard advanced without the required subject selection.');
+  }
+  const secondStep = wizard.locator('.uaf-form-page').nth(1);
+  await secondStep.locator('select').first().selectOption({ index: 1 });
+  await wizard.locator('.uaf-next').click();
+  if (!(await wizard.locator('.uaf-page-count').innerText()).includes('Step 3 of 3')) {
+    throw new Error('The multi-page form did not advance to its final step.');
+  }
+  const finalStep = wizard.locator('.uaf-form-page').nth(2);
+  if (!(await finalStep.locator('input[type="checkbox"]').first().isRequired())) {
+    throw new Error('The final-step consent checkbox is not marked as required.');
+  }
+  await finalStep.locator('.uaf-captcha').waitFor();
   await wizard.close();
 
   if (pageErrors.length) throw new Error('Browser JavaScript errors: ' + pageErrors.join(' | '));
