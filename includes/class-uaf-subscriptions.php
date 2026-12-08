@@ -19,6 +19,10 @@ final class UAF_Subscriptions {
         add_action('uaf_prepare_digest', array(__CLASS__, 'prepare_digest'), 10, 1);
         add_action('uaf_send_digest_batch', array(__CLASS__, 'send_digest_batch'), 10, 2);
         add_action('before_delete_post', array(__CLASS__, 'cleanup_post_queue'));
+        add_action('uaf_cleanup_digest_queue', array(__CLASS__, 'cleanup_digest_queue'));
+        if (!wp_next_scheduled('uaf_cleanup_digest_queue')) {
+            wp_schedule_event(time() + DAY_IN_SECONDS, 'daily', 'uaf_cleanup_digest_queue');
+        }
     }
 
     /**
@@ -582,6 +586,19 @@ final class UAF_Subscriptions {
         if ($pending && !wp_next_scheduled('uaf_send_digest_batch', array($post_id, 0))) {
             wp_schedule_single_event(time() + 15, 'uaf_send_digest_batch', array($post_id, 0));
         }
+    }
+
+    /**
+     * Remove completed queue records older than 90 days.
+     */
+    public static function cleanup_digest_queue() {
+        global $wpdb;
+        $table = $wpdb->prefix . 'uaf_digest_queue';
+        $cutoff = gmdate('Y-m-d H:i:s', current_time('timestamp', true) - (90 * DAY_IN_SECONDS));
+        $wpdb->query($wpdb->prepare(
+            "DELETE FROM {$table} WHERE status IN ('sent', 'failed', 'cancelled') AND created_at < %s",
+            $cutoff
+        ));
     }
 
     /**
