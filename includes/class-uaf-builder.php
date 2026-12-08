@@ -137,6 +137,23 @@ final class UAF_Builder {
     }
 
     /**
+     * Check optional plugin dependencies for the current unsaved builder state.
+     */
+    public static function check_dependencies() {
+        check_ajax_referer('uaf_admin', 'nonce');
+        if (!current_user_can('manage_options')) {
+            wp_send_json_error(array('message' => 'Forbidden'), 403);
+        }
+        $schema = json_decode(wp_unslash($_POST['schema'] ?? '[]'), true);
+        $settings = json_decode(wp_unslash($_POST['settings'] ?? '[]'), true);
+        $missing = UAF_Integrations::check_dependencies(array(
+            'schema' => is_array($schema) ? $schema : array(),
+            'settings' => is_array($settings) ? $settings : array(),
+        ));
+        wp_send_json_success($missing);
+    }
+
+    /**
      * Return terms for the subscription source selector.
      */
     public static function subscription_terms() {
