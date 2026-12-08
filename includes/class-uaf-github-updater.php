@@ -45,6 +45,16 @@ final class UAF_GitHub_Updater {
         return $data;
     }
 
+    public function check_now() {
+        delete_transient('uaf_github_update_manifest');
+        $manifest = $this->manifest(true);
+        delete_site_transient('update_plugins');
+        if (function_exists('wp_update_plugins')) {
+            wp_update_plugins();
+        }
+        return $manifest;
+    }
+
     public function inject_update($transient) {
         if (!is_object($transient)) return $transient;
         $manifest = $this->manifest();
