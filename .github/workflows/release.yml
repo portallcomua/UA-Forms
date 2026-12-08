@@ -29,7 +29,7 @@ jobs:
             TAG="$(grep -m1 'Version:' ua-forms.php | sed 's/.*Version: *//' | tr -d '[:space:]')"
           fi
           FILE_VERSION="$(grep -m1 'Version:' ua-forms.php | sed 's/.*Version: *//' | tr -d '[:space:]')"
-          CONST_VERSION="$(grep -m1 "define('UAF_VERSION'" ua-forms.php | cut -d "'" -f4)"
+          CONST_VERSION="$(grep -m1 -E "define[[:space:]]*\\([[:space:]]*'UAF_VERSION'" ua-forms.php | sed -E "s/.*'UAF_VERSION'[[:space:]]*,[[:space:]]*'([^']+)'.*/\\1/")"
           if [ "$TAG" != "$FILE_VERSION" ] || [ "$TAG" != "$CONST_VERSION" ]; then
             echo "Tag $TAG must match plugin header ($FILE_VERSION) and UAF_VERSION ($CONST_VERSION)"
             exit 1
@@ -96,6 +96,8 @@ jobs:
         run: |
           node scripts/build-wporg.js
           php -l dist/wporg/ua-forms/ua-forms.php
+          php -l build/pro/ua-forms/ua-forms.php
+          find dist/wporg/ua-forms/includes build/pro/ua-forms/includes -name '*.php' -print0 | xargs -0 -r -n1 php -l
           node --check dist/wporg/ua-forms/assets/admin.js
           node --check dist/wporg/ua-forms/assets/builder-v2.js
           node --check dist/wporg/ua-forms/assets/front.js
