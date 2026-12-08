@@ -94,7 +94,7 @@ function render(){
   for(let c=0;c<cells;c++){
    h+='<div class="uaf-cell-canvas" data-cell="'+c+'"><div class="uaf-cell-label">'+tr('Cell','Ячейка')+' '+(c+1)+'</div>';
    (block.fields||[]).filter(f=>Number(f.cell||0)===c).forEach(f=>{
-    h+='<article class="uaf-field-card '+(selectedField===f.key?'selected':'')+'" data-field-key="'+esc(f.key)+'"><span class="uaf-field-handle" title="'+tr('Drag field','Перетягніть поле')+'">⠿</span><span class="uaf-field-name">'+esc(f.label||fieldLabels[f.type]||f.type)+'</span><small>'+esc(fieldLabels[f.type]||f.type)+'</small><button type="button" class="uaf-field-help" title="'+esc(help[f.type]||tr('Field settings and validation are available in the properties panel.','Налаштування та перевірка поля доступні на панелі властивостей.'))+'">?</button><button type="button" class="uaf-field-edit" title="'+tr('Edit','Редагувати')+'">✎</button><button type="button" class="uaf-field-duplicate" title="'+tr('Duplicate','Дублювати')+'">⧉</button><button type="button" class="uaf-field-delete" title="'+tr('Delete','Видалити')+'">×</button></article>';
+    h+='<article class="uaf-field-card '+(selectedField===f.key?'selected':'')+'" data-field-key="'+esc(f.key)+'"><span class="uaf-field-handle" draggable="true" title="'+tr('Drag field','Перетягніть поле')+'">⠿</span><span class="uaf-field-name">'+esc(f.label||fieldLabels[f.type]||f.type)+'</span><small>'+esc(fieldLabels[f.type]||f.type)+'</small><button type="button" class="uaf-field-help" title="'+esc(help[f.type]||tr('Field settings and validation are available in the properties panel.','Налаштування та перевірка поля доступні на панелі властивостей.'))+'">?</button><button type="button" class="uaf-field-edit" title="'+tr('Edit','Редагувати')+'">✎</button><button type="button" class="uaf-field-duplicate" title="'+tr('Duplicate','Дублювати')+'">⧉</button><button type="button" class="uaf-field-delete" title="'+tr('Delete','Видалити')+'">×</button></article>';
    });
    h+='</div>';
   }
@@ -107,26 +107,65 @@ function render(){
 }
 function initSortables(){
  $('#uaf-fields').sortable({items:'>.uaf-block',handle:'.uaf-block-handle',cancel:'.uaf-block-header input,.uaf-block-header select,.uaf-cell-canvas,.uaf-field-card',update:syncDom});
- $('.uaf-cell-canvas').sortable({connectWith:'.uaf-cell-canvas',items:'>.uaf-field-card',handle:'.uaf-field-handle',placeholder:'uaf-sort-placeholder',update:function(){syncDom();renderProperties();}});
  $('.uaf-palette-item').attr('draggable','true');
+}
+function moveField(fieldKey,targetBlockId,targetCell,targetCard,clientY){
+ const field=fieldByKey(fieldKey);
+ const sourceBlock=schema.blocks.find(block=>block.fields.some(item=>item.key===fieldKey));
+ const targetBlock=schema.blocks.find(block=>block.id===targetBlockId);
+ if(!field||!sourceBlock||!targetBlock)return;
+ sourceBlock.fields=sourceBlock.fields.filter(item=>item.key!==fieldKey);
+ sourceBlock.legacy_layout=false;
+ targetBlock.legacy_layout=false;
+ field.cell=targetCell;
+ let index=targetBlock.fields.length;
+ if(targetCard&&targetCard!==fieldKey){
+  const targetField=fieldByKey(targetCard);
+  const targetIndex=targetField?targetBlock.fields.indexOf(targetField):-1;
+  if(targetIndex>=0){
+   const element=document.querySelector('.uaf-field-card[data-field-key="'+CSS.escape(targetCard)+'"]');
+   const rect=element&&element.getBoundingClientRect();
+   index=targetIndex+(rect&&clientY>rect.top+rect.height/2?1:0);
+  }
+ }
+ targetBlock.fields.splice(index,0,field);
+ selectedField=fieldKey;
+ selectedBlock=targetBlockId;
+ render();
 }
 $(document).on('dragstart','.uaf-palette-item',function(e){
  const transfer=e.originalEvent&&e.originalEvent.dataTransfer;
  if(!transfer)return;
- transfer.setData('text/plain',String($(this).data('type')||''));
+ transfer.setData('text/uaf-field-type',String($(this).data('type')||''));
  transfer.effectAllowed='copy';
+});
+$(document).on('dragstart','.uaf-field-handle',function(e){
+ const transfer=e.originalEvent&&e.originalEvent.dataTransfer;
+ if(!transfer)return;
+ const key=$(this).closest('.uaf-field-card').data('field-key');
+ transfer.setData('text/uaf-field-key',String(key||''));
+ transfer.effectAllowed='move';
 });
 $(document).on('dragover','.uaf-cell-canvas',function(e){
  e.preventDefault();
- if(e.originalEvent&&e.originalEvent.dataTransfer)e.originalEvent.dataTransfer.dropEffect='copy';
+ if(e.originalEvent&&e.originalEvent.dataTransfer){
+  e.originalEvent.dataTransfer.dropEffect=e.originalEvent.dataTransfer.types.includes('text/uaf-field-key')?'move':'copy';
+ }
 });
 $(document).on('drop','.uaf-cell-canvas',function(e){
  e.preventDefault();
  const transfer=e.originalEvent&&e.originalEvent.dataTransfer;
- const type=transfer?transfer.getData('text/plain'):'';
- if(!type||!fieldLabels[type])return;
+ if(!transfer)return;
  const blockId=$(this).closest('.uaf-block').data('block-id');
- addField(type,blockId,Number($(this).data('cell')));
+ const cell=Number($(this).data('cell'));
+ const fieldKey=transfer.getData('text/uaf-field-key');
+ if(fieldKey){
+  const targetCard=$(e.target).closest('.uaf-field-card').data('field-key')||'';
+  moveField(fieldKey,blockId,cell,targetCard,e.originalEvent.clientY);
+  return;
+ }
+ const type=transfer.getData('text/uaf-field-type');
+ if(type&&fieldLabels[type])addField(type,blockId,cell);
 });
 function renderProperties(){
  const f=fieldByKey(selectedField),$p=$('#uaf-properties').empty();
