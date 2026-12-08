@@ -57,6 +57,15 @@ final class UAF_GitHub_Updater {
 
     public function inject_update($transient) {
         if (!is_object($transient)) return $transient;
+        if (!class_exists('UAF_PayBox')) {
+            unset($transient->response[$this->plugin_file()]);
+            return $transient;
+        }
+        $license = UAF_PayBox::status();
+        if (is_wp_error($license) || empty($license['premium'])) {
+            unset($transient->response[$this->plugin_file()]);
+            return $transient;
+        }
         $manifest = $this->manifest();
         if (empty($manifest['version']) || empty($manifest['package'])) return $transient;
 
