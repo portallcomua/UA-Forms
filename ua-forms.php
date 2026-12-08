@@ -42,7 +42,7 @@ final class UA_Forms {
   add_action('admin_menu',[$this,'menu']);
   add_action('admin_enqueue_scripts',[$this,'admin_assets']);
   add_action('wp_enqueue_scripts',[$this,'front_register']);
-  add_shortcode('ua_form',[$this,'shortcode']);
+  add_shortcode('ua_form',array('UAF_Renderer','shortcode'));
   add_action('wp_ajax_uaf_save',array('UAF_Builder','save_form'));
   add_action('wp_ajax_uaf_template_save',array('UAF_Builder','save_template'));
   add_action('wp_ajax_uaf_template_load',array('UAF_Builder','load_template'));
