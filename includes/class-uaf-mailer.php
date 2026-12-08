@@ -313,7 +313,12 @@ final class UAF_Mailer {
 
                 $value = $input[$key] ?? '';
                 if (is_array($value)) {
-                    $value = array_values(array_filter(array_map('sanitize_text_field', $value), 'strlen'));
+                    if ($type !== 'checkbox' && !($type === 'select' && !empty($field['multiple']))) {
+                        wp_send_json_error(array('message' => uaf_t('Некоректне значення поля.', 'Invalid field value.')));
+                    }
+                    $value = array_values(array_filter(array_map(function($item) {
+                        return is_scalar($item) ? sanitize_text_field((string) $item) : '';
+                    }, $value), 'strlen'));
                 } elseif ($type === 'editor') {
                     $value = wp_kses_post((string) $value);
                 } elseif ($type === 'textarea') {
