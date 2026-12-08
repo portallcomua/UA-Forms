@@ -38,7 +38,7 @@ final class UAF_Templates {
                         $field('subscriber_email', 'subscription', 'Email', 'Email', 0, true, array('placeholder' => $label('Ваша електронна адреса', 'Your email address'))),
                     )),
                 )),
-                'settings' => array('subscription' => array('post_type' => 'post', 'taxonomy' => 'category', 'term_ids' => array())),
+                'settings' => array('submit_label' => $label('Підписатися', 'Subscribe'), 'subscription' => array('post_type' => 'post', 'taxonomy' => 'category', 'term_ids' => array())),
             ),
             'subscribe-product' => array(
                 'title' => $label('Підписка на нові товари WooCommerce', 'Subscribe to new WooCommerce products'),
@@ -47,7 +47,7 @@ final class UAF_Templates {
                         $field('subscriber_email', 'subscription', 'Email', 'Email', 0, true),
                     )),
                 )),
-                'settings' => array('subscription' => array('post_type' => 'product', 'taxonomy' => 'product_cat', 'term_ids' => array())),
+                'settings' => array('submit_label' => $label('Стежити за новинками', 'Follow new products'), 'subscription' => array('post_type' => 'product', 'taxonomy' => 'product_cat', 'term_ids' => array())),
             ),
             'subscribe-hivepress' => array(
                 'title' => $label('Підписка на нові оголошення HivePress', 'Subscribe to new HivePress listings'),
@@ -56,7 +56,7 @@ final class UAF_Templates {
                         $field('subscriber_email', 'subscription', 'Email', 'Email', 0, true),
                     )),
                 )),
-                'settings' => array('subscription' => array('post_type' => 'hp_listing', 'taxonomy' => 'hp_listing_category', 'term_ids' => array())),
+                'settings' => array('submit_label' => $label('Підписатися на оголошення', 'Subscribe to listings'), 'subscription' => array('post_type' => 'hp_listing', 'taxonomy' => 'hp_listing_category', 'term_ids' => array())),
             ),
             'support' => array(
                 'title' => $label('Форма звернення в техпідтримку', 'Technical support request'),
@@ -78,7 +78,7 @@ final class UAF_Templates {
                         $field('attachment', 'file', 'Скріншот або файл', 'Screenshot or file'),
                     )),
                 )),
-                'settings' => array('uapm_required' => true),
+                'settings' => array('uapm_required' => true, 'submit_label' => $label('Надіслати звернення', 'Send support request')),
             ),
             'multi-step' => array(
                 'title' => $label('Багатосторінкова форма — покрокова заявка', 'Multi-page form — step-by-step request'),
@@ -100,7 +100,7 @@ final class UAF_Templates {
                         $field('consent', 'checkbox', 'Погоджуюсь з умовами', 'I agree to the terms', 0, true, array('options' => array($label('Погоджуюсь', 'I agree')))),
                     )),
                 )),
-                'settings' => array(),
+                'settings' => array('submit_label' => $label('Надіслати заявку', 'Submit request')),
             ),
             'contact' => array(
                 'title' => $label('Базова контактна форма', 'Basic contact form'),
@@ -113,7 +113,7 @@ final class UAF_Templates {
                         $field('message', 'textarea', 'Повідомлення', 'Message', 0, true),
                     )),
                 )),
-                'settings' => array(),
+                'settings' => array('submit_label' => $label('Надіслати', 'Send')),
             ),
             'callback' => array(
                 'title' => $label('Зворотний дзвінок', 'Request a callback'),
@@ -124,7 +124,7 @@ final class UAF_Templates {
                         $field('time', 'select', 'Зручний час', 'Preferred time', 0, false, array('options' => array($label('Вранці', 'Morning'), $label('Вдень', 'Afternoon'), $label('Увечері', 'Evening')))),
                     )),
                 )),
-                'settings' => array(),
+                'settings' => array('submit_label' => $label('Замовити дзвінок', 'Request a callback')),
             ),
         );
     }
