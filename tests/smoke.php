@@ -320,6 +320,49 @@ uaf_test_assert(wp_next_scheduled('uaf_prepare_digest', array((int) $unpublish_i
 wp_clear_scheduled_hook('uaf_prepare_digest', array((int) $unpublish_id));
 wp_delete_post($unpublish_id, true);
 
+register_post_type('product', array('public' => true, 'taxonomies' => array('product_cat')));
+register_taxonomy('product_cat', array('product'));
+register_post_type('hp_listing', array('public' => true, 'taxonomies' => array('hp_listing_category')));
+register_taxonomy('hp_listing_category', array('hp_listing'));
+$product_term = wp_insert_term('UA Forms Product Category', 'product_cat');
+$listing_term = wp_insert_term('UA Forms Listing Category', 'hp_listing_category');
+uaf_test_assert(!is_wp_error($product_term) && !is_wp_error($listing_term), 'WooCommerce and HivePress taxonomy mappings can be registered.');
+$wpdb->insert($subscribers_table, array(
+    'email' => 'uaf-product@example.test', 'form_id' => 0, 'post_type' => 'product', 'taxonomy' => 'product_cat',
+    'term_ids' => wp_json_encode(array((int) $product_term['term_id'])), 'status' => 'active',
+    'confirm_hash' => '', 'unsubscribe_hash' => '', 'last_sent_post_id' => 0, 'return_url' => home_url('/'), 'created_at' => current_time('mysql'),
+));
+$product_subscriber_id = (int) $wpdb->insert_id;
+$product_post_id = wp_insert_post(array('post_type' => 'product', 'post_status' => 'draft', 'post_title' => 'UA Forms product digest test'), true);
+wp_update_post(array('ID' => $product_post_id, 'post_status' => 'publish'));
+wp_set_object_terms($product_post_id, array((int) $product_term['term_id']), 'product_cat');
+UAF_Subscriptions::prepare_digest($product_post_id);
+$product_queue = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$queue_table} WHERE post_id = %d AND subscriber_id = %d", $product_post_id, $product_subscriber_id));
+uaf_test_assert($product_queue === 1, 'WooCommerce product notifications use product_cat category filters.');
+
+$wpdb->insert($subscribers_table, array(
+    'email' => 'uaf-listing@example.test', 'form_id' => 0, 'post_type' => 'hp_listing', 'taxonomy' => 'hp_listing_category',
+    'term_ids' => wp_json_encode(array((int) $listing_term['term_id'])), 'status' => 'active',
+    'confirm_hash' => '', 'unsubscribe_hash' => '', 'last_sent_post_id' => 0, 'return_url' => home_url('/'), 'created_at' => current_time('mysql'),
+));
+$listing_subscriber_id = (int) $wpdb->insert_id;
+$listing_post_id = wp_insert_post(array('post_type' => 'hp_listing', 'post_status' => 'draft', 'post_title' => 'UA Forms listing digest test'), true);
+wp_update_post(array('ID' => $listing_post_id, 'post_status' => 'publish'));
+wp_set_object_terms($listing_post_id, array((int) $listing_term['term_id']), 'hp_listing_category');
+UAF_Subscriptions::prepare_digest($listing_post_id);
+$listing_queue = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$queue_table} WHERE post_id = %d AND subscriber_id = %d", $listing_post_id, $listing_subscriber_id));
+uaf_test_assert($listing_queue === 1, 'HivePress listing notifications use hp_listing_category category filters.');
+wp_clear_scheduled_hook('uaf_prepare_digest', array((int) $product_post_id));
+wp_clear_scheduled_hook('uaf_send_digest_batch', array((int) $product_post_id, 0));
+wp_clear_scheduled_hook('uaf_prepare_digest', array((int) $listing_post_id));
+wp_clear_scheduled_hook('uaf_send_digest_batch', array((int) $listing_post_id, 0));
+$wpdb->delete($subscribers_table, array('email' => 'uaf-product@example.test'));
+$wpdb->delete($subscribers_table, array('email' => 'uaf-listing@example.test'));
+wp_delete_post($product_post_id, true);
+wp_delete_post($listing_post_id, true);
+wp_delete_term((int) $product_term['term_id'], 'product_cat');
+wp_delete_term((int) $listing_term['term_id'], 'hp_listing_category');
+
 $subscription_form = wp_insert_post(array(
     'post_type' => 'uaf_form',
     'post_status' => 'publish',
