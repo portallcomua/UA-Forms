@@ -87,7 +87,7 @@ final class UAF_Subscriptions {
      * Import previously confirmed subscribers from the old private CPT.
      */
     private static function migrate_legacy_subscribers() {
-        if (get_option('uaf_subscribers_legacy_migrated')) {
+        if (get_option('uaf_subscribers_legacy_migrated') === self::DB_VERSION) {
             return;
         }
         $legacy = get_posts(array(
@@ -98,7 +98,7 @@ final class UAF_Subscriptions {
         foreach ($legacy as $old) {
             self::import_legacy_subscriber((int) $old->ID);
         }
-        update_option('uaf_subscribers_legacy_migrated', 1, false);
+        update_option('uaf_subscribers_legacy_migrated', self::DB_VERSION, false);
     }
 
     /**
@@ -122,7 +122,7 @@ final class UAF_Subscriptions {
 
         $table = $wpdb->prefix . 'uaf_subscribers';
         $existing = $wpdb->get_row($wpdb->prepare(
-            "SELECT id FROM {$table} WHERE email = %s AND form_id = 0 LIMIT 1",
+            "SELECT id, status FROM {$table} WHERE email = %s AND form_id = 0 LIMIT 1",
             $email
         ));
         $data = array(
@@ -142,6 +142,13 @@ final class UAF_Subscriptions {
         );
 
         if ($existing) {
+            if ($existing->status === 'unsubscribed') {
+                $data['status'] = 'unsubscribed';
+                $data['confirm_hash'] = '';
+            } elseif ($existing->status === 'active' && $status === 'pending') {
+                $data['status'] = 'active';
+                $data['confirm_hash'] = '';
+            }
             $wpdb->update($table, $data, array('id' => (int) $existing->id));
             return (int) $existing->id;
         }
