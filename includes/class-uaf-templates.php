@@ -213,11 +213,15 @@ final class UAF_Templates {
         if (!in_array($post_type, $allowed_types, true)) {
             $post_type = 'post';
         }
+        $subject = sanitize_text_field($settings['subject'] ?? '');
+        if ($subject === '') $subject = uaf_t('Нове повідомлення з форми «{form_title}»', 'New message from "{form_title}"');
+        $success_message = sanitize_text_field($settings['success_message'] ?? '');
+        if ($success_message === '') $success_message = uaf_t('Дякуємо! Ваше повідомлення надіслано.', 'Thank you! Your message has been sent.');
         return array(
             'email' => sanitize_email($settings['email'] ?? ''),
-            'subject' => sanitize_text_field($settings['subject'] ?? uaf_t('Нове повідомлення з форми «{form_title}»', 'New message from "{form_title}"')),
+            'subject' => $subject,
             'submit_label' => sanitize_text_field($settings['submit_label'] ?? ''),
-            'success_message' => sanitize_text_field($settings['success_message'] ?? uaf_t('Дякуємо! Ваше повідомлення надіслано.', 'Thank you! Your message has been sent.')),
+            'success_message' => $success_message,
             'uapm_required' => !empty($settings['uapm_required']),
             'subscription' => array(
                 'post_type' => $post_type,
