@@ -19,6 +19,7 @@ const replaceRequired = (source, pattern, replacement, label) => {
 
 fs.rmSync(output, { recursive: true, force: true });
 fs.mkdirSync(output, { recursive: true });
+fs.mkdirSync(path.join(output, 'assets'), { recursive: true });
 
 let php = read(path.join(root, 'ua-forms.php'));
 
