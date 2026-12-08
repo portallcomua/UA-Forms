@@ -163,7 +163,7 @@ final class UAF_Schema {
         return array(
             'key' => $key,
             'type' => $type,
-            'label' => sanitize_text_field($field['label'] ?? ucfirst($type)),
+            'label' => $type === 'paragraph' ? wp_kses_post($field['label'] ?? '') : sanitize_text_field($field['label'] ?? ucfirst($type)),
             'placeholder' => sanitize_text_field($field['placeholder'] ?? ''),
             'help' => sanitize_text_field($field['help'] ?? ''),
             'required' => !empty($field['required']),
