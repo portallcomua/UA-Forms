@@ -3,7 +3,7 @@ Contributors: uaserver
 Tags: forms, contact-form, form-builder, drag-and-drop
 Requires at least: 6.0
 Requires PHP: 7.4
-Stable tag: 1.1.4
+Stable tag: 2.0.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -56,23 +56,11 @@ An optional, separately distributed Pro edition is available from UAServer. It i
 
 == Changelog ==
 
-= 1.1.0 =
-* Added click-to-add and drag-to-add fields, field help icons and visual template previews.
-* Added a separate form preview and immediate update of the Forms list after saving.
-* Added configurable phone masks for Phone, Viber and Telegram fields.
-* Moved email subscription to the end of the field palette and clarified its double opt-in workflow.
-* Improved validation of submitted form IDs and retry handling for failed newsletter batches.
+= 2.0.0 =
+* Rebuilt the form builder around blocks and cells with drag-and-drop editing.
+* Added per-form email settings, UA Project Manager project selection and category-based subscriptions.
+* Added protected uploads, rich text, messenger fields, searchable submissions, CSV export, widget and Gutenberg block.
+* Added seven localized built-in templates and separate Free/Pro packaging.
 
-= 1.0.3 =
-* Added email subscription template with double opt-in confirmation.
-* Added private subscriber storage, subscriber status screen and queued new-post notifications.
-* Added unsubscribe links and batched WP-Cron delivery.
-
-= 1.0.2 =
-* Added built-in templates and Ukrainian/English interface selection based on the WordPress site language.
-
-= 1.0.1 =
-* Added Gutenberg block, classic widget, Media Library image blocks, CAPTCHA and stricter upload validation.
-
-= 1.0.0 =
-* Initial source build.
+= 1.1.4 =
+* Previous release.
