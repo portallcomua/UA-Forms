@@ -1,7 +1,7 @@
 (function($){'use strict';
 let fields=Array.isArray(window.UAFInitial)?window.UAFInitial:[],selected=null,formSettings=window.UAFFormSettings||{email:'',subject:'New message from {form_title}',submit_label:'',success_message:'',subscription:{post_type:'post',taxonomy:'category',term_ids:[]}};
 const uk=UAFAdmin.language==='uk',tr=(en,ua)=>uk?ua:en;
-const labels={text:tr('Text','Текст'),textarea:tr('Text area','Багаторядковий текст'),editor:tr('Rich text','Форматований текст'),email:'Email',phone:tr('Phone','Телефон'),number:tr('Number','Число'),url:tr('Website','Вебсайт'),radio:tr('Radio buttons','Перемикачі'),checkbox:tr('Checkboxes','Прапорці'),select:tr('Dropdown list','Випадаючий список'),date:tr('Date','Дата'),file:tr('File upload','Завантаження файлу'),image:tr('Image upload','Завантаження зображення'),image_display:tr('Image block','Блок зображення'),viber:'Viber',telegram:'Telegram',heading:tr('Heading','Заголовок'),paragraph:tr('Text block','Текстовий блок'),divider:tr('Divider','Розділювач'),calculator:tr('Calculator','Калькулятор'),pagebreak:tr('New page','Нова сторінка'),subscription:tr('Email subscription','Підписка на розсилку')};
+const labels={text:tr('Text','Текст'),textarea:tr('Text area','Багаторядковий текст'),editor:tr('Rich text','Форматований текст'),email:'Email',phone:tr('Phone','Телефон'),number:tr('Number','Число'),url:tr('Website','Вебсайт'),project_select:tr('Project from UA Project Manager','Проєкт з UA Project Manager'),radio:tr('Radio buttons','Перемикачі'),checkbox:tr('Checkboxes','Прапорці'),select:tr('Dropdown list','Випадаючий список'),date:tr('Date','Дата'),file:tr('File upload','Завантаження файлу'),image:tr('Image upload','Завантаження зображення'),image_display:tr('Image block','Блок зображення'),viber:'Viber',telegram:'Telegram',heading:tr('Heading','Заголовок'),paragraph:tr('Text block','Текстовий блок'),divider:tr('Divider','Розділювач'),calculator:tr('Calculator','Калькулятор'),pagebreak:tr('New page','Нова сторінка'),subscription:tr('Email subscription','Підписка на розсилку')};
 const descriptions={
  text:tr('A one-line text input for a name or short answer.','Однорядкове поле для імені або короткої відповіді.'),
  textarea:tr('A larger field for a message or detailed answer.','Велике поле для повідомлення або розгорнутої відповіді.'),
@@ -9,7 +9,7 @@ const descriptions={
  email:tr('Validates the visitor’s email address.','Перевіряє правильність email-адреси відвідувача.'),
  phone:tr('Phone number. Set your own mask in the field properties. Use 9 for a digit.','Номер телефону. Властивості поля дозволяють задати власну маску. Символ 9 означає цифру.'),
  number:tr('A numeric input with optional limits.','Числове поле з можливістю обмежити значення.'),
- url:tr('A website address.','Адреса вебсайту.'),
+ url:tr('A website address.','Адреса вебсайту.'),\n project_select:tr('Select an active project from the connected UA Project Manager hub.','Вибір активного проєкту з підключеного UA Project Manager.'),
  radio:tr('Choose exactly one option.','Відвідувач може вибрати лише один варіант.'),
  checkbox:tr('Choose one or more options.','Можна вибрати один або декілька варіантів.'),
  select:tr('A compact dropdown list of options.','Компактний список варіантів, що відкривається натисканням.'),
