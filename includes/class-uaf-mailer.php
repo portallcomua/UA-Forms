@@ -293,6 +293,33 @@ final class UAF_Mailer {
     }
 
     /**
+     * Validate a masked phone number against the configured digit placeholders.
+     *
+     * @param string $value Submitted phone number.
+     * @param string $mask Configured phone mask; 9 represents a required digit.
+     * @return bool
+     */
+    public static function phone_is_valid($value, $mask) {
+        $mask = sanitize_text_field((string) $mask);
+        $value_digits = preg_replace('/\\D/', '', (string) $value);
+        $first_placeholder = strpos($mask, '9');
+        $prefix = $first_placeholder === false
+            ? ''
+            : preg_replace('/\\D/', '', substr($mask, 0, $first_placeholder));
+        $required_digits = substr_count($mask, '9');
+
+        if ($prefix !== '' && strpos($value_digits, $prefix) === 0) {
+            $value_digits = substr($value_digits, strlen($prefix));
+        }
+
+        if ($required_digits > 0) {
+            return strlen($value_digits) === $required_digits;
+        }
+
+        return strlen($value_digits) >= 7;
+    }
+
+    /**
      * Validate and process one front-end form submission.
      */
     public static function handle_submission() {
@@ -417,7 +444,7 @@ final class UAF_Mailer {
                         $visitor_email = $value;
                     }
                 } elseif (in_array($type, array('phone','viber'), true)) {
-                    if (strlen(preg_replace('/\\D/', '', $value)) < 7) {
+                    if (!self::phone_is_valid($value, $field['mask'] ?? '+38 (099) 999-99-99')) {
                         wp_send_json_error(array('message' => sprintf(uaf_t('Поле «%s» містить некоректний номер.', 'The field “%s” contains an invalid number.'), $field['label'])));
                     }
                 } elseif ($type === 'telegram') {
