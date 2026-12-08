@@ -228,7 +228,7 @@ final class UAF_PayBox {
             if (!empty($service['price'])) {
                 echo '<p><strong>' . esc_html(uaf_t('Вартість:', 'Price:')) . '</strong> ' . esc_html($service['price']) . '</p>';
             }
-            if (!$is_premium && !empty($service['checkout_url'])) {
+            if (!is_wp_error($status) && !$is_premium && !empty($service['checkout_url'])) {
                 echo '<p><a class="button button-primary" href="' . esc_url($service['checkout_url']) . '" target="_blank" rel="noopener noreferrer">' . esc_html(uaf_t('Придбати UA Forms PRO через Freemius', 'Buy UA Forms Pro with Freemius')) . '</a></p>';
             }
         }
