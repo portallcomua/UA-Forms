@@ -28,6 +28,7 @@ let php = read(path.join(root, 'ua-forms.php'));
 php = php.split(String.fromCharCode(10)).filter(line =>
   !line.includes("add_action('init',[$this,'register_paybox_service'],30);") &&
   !line.includes("add_action('admin_post_uaf_refresh_price',[$this,'refresh_price']);") &&
+  !line.includes("add_action('admin_post_uaf_check_updates',[$this,'check_updates']);") &&
   !line.includes("add_action('uapm_pro_access_changed',[$this,'uapm_access_changed'],10,5);")
 ).join(String.fromCharCode(10));
 php = php.replace(
@@ -43,6 +44,16 @@ php = replaceRequired(
 php = php.replace("'isPro'=>$this->is_pro()", "'isPro'=>false");
 php = replaceRequired(
   php,
+  / public function check_updates\\(\\)\\{[\\s\\S]*?(?= public function refresh_projects\\(\\))/,
+  '',
+  'GitHub update-check handler'
+);
+php = php.replace(
+  /  <\\?php if\\(class_exists\\('UAF_GitHub_Updater'\\)\\): \\?>[\\s\\S]*?<\\?php endif; \\?>/,
+  ''
+);
+php = replaceRequired(
+  php,
   / private function get_price\(\)\{[\s\S]*?(?=\n\})/,
   '',
   'remaining Pay Box pricing and checkout methods'
@@ -52,7 +63,7 @@ php = php.replace(
   ''
 );
 
-if (/upb_register_service|upb_check_user_premium|UAPM\\PayBox|class-uaf-github-updater|uaf_pro_user_id|allowed_install|uaf_free_site/.test(php)) {
+if (/upb_register_service|upb_check_user_premium|UAPM\\PayBox|class-uaf-github-updater|UAF_GitHub_Updater|uaf_pro_user_id|allowed_install|uaf_free_site/.test(php)) {
   fail('paid checkout, private updater, or hostname lock remained in Free PHP');
 }
 
