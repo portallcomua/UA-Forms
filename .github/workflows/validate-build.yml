@@ -38,6 +38,7 @@ jobs:
           node scripts/build-wporg.js
           php -l dist/wporg/ua-forms/ua-forms.php
           node --check dist/wporg/ua-forms/assets/admin.js
+          node --check dist/wporg/ua-forms/assets/builder-v2.js
           node --check dist/wporg/ua-forms/assets/front.js
           if grep -Eq 'upb_register_service|upb_check_user_premium|UAPM\\PayBox|class-uaf-github-updater|allowed_install|uaf_free_site' dist/wporg/ua-forms/ua-forms.php; then echo "Pro-only code detected in Free archive"; exit 1; fi
           (cd dist/pro && zip -qr ../../ua-forms-pro-$VERSION.zip ua-forms)
