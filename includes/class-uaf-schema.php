@@ -98,8 +98,16 @@ final class UAF_Schema {
             }
 
             $fields = array();
+            $has_page_break = false;
             foreach ((array) ($block['fields'] ?? array()) as $field) {
-                if ($field_count >= 100 || !is_array($field)) {
+                if (!is_array($field)) {
+                    continue;
+                }
+                if (sanitize_key($field['type'] ?? '') === 'pagebreak') {
+                    $has_page_break = true;
+                    continue;
+                }
+                if ($field_count >= 100) {
                     break;
                 }
                 $fields[] = self::normalize_field($field, $cells, $seen_keys);
@@ -111,7 +119,7 @@ final class UAF_Schema {
                 'title' => sanitize_text_field($block['title'] ?? ''),
                 'cells' => $cells,
                 'ratio' => $ratio,
-                'new_page' => !empty($block['new_page']),
+                'new_page' => !empty($block['new_page']) || $has_page_break,
                 'legacy_layout' => !empty($block['legacy_layout']),
                 'fields' => $fields,
             );
@@ -178,7 +186,9 @@ final class UAF_Schema {
             'cell' => min(max(0, $cells - 1), absint($field['cell'] ?? 0)),
             'width' => min(100, max(10, absint($field['width'] ?? 100))),
             'height' => min(800, max(30, absint($field['height'] ?? 100))),
-            'default' => sanitize_text_field($field['default'] ?? ''),
+            'default' => $type === 'editor'
+                ? wp_kses_post($field['default'] ?? '')
+                : sanitize_text_field($field['default'] ?? ''),
             'options' => $options,
             'min' => $type === 'date' ? sanitize_text_field($field['min'] ?? '') : (isset($field['min']) ? (float) $field['min'] : 0),
             'max' => $type === 'date' ? sanitize_text_field($field['max'] ?? '') : (isset($field['max']) ? (float) $field['max'] : 100000),
