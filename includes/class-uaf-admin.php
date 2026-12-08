@@ -76,6 +76,27 @@ final class UA_Forms {
  public function builder(){
   if(!current_user_can('manage_options'))return;
   $id=absint($_GET['form']??0);
+  if(isset($_GET['use_template'])&&!isset($_GET['edit_template'])&&!$id){
+   $use_template_id=absint($_GET['use_template']);
+   check_admin_referer('uaf_use_template_'.$use_template_id);
+   $source=get_post($use_template_id);
+   if(!$source||$source->post_type!==self::TEMPLATE){
+    wp_die(esc_html(uaf_t('Шаблон не знайдено.','Template not found.')), '', array('response'=>404));
+   }
+   $new_id=wp_insert_post(array(
+    'post_type'=>self::FORM,
+    'post_status'=>'publish',
+    'post_title'=>$source->post_title,
+   ),true);
+   if(is_wp_error($new_id)){
+    wp_die(esc_html($new_id->get_error_message()), '', array('response'=>500));
+   }
+   update_post_meta($new_id,'_uaf_schema',UAF_Schema::normalize(get_post_meta($use_template_id,'_uaf_schema',true)));
+   update_post_meta($new_id,'_uaf_form_settings',UAF_Mailer::sanitize_settings(get_post_meta($use_template_id,'_uaf_form_settings',true)));
+   update_post_meta($new_id,'_uaf_columns',2);
+   wp_safe_redirect(add_query_arg(array('page'=>'ua-forms','form'=>(int)$new_id,'uaf_created_from_template'=>1),admin_url('admin.php')));
+   exit;
+  }
   $template_id=absint($_GET['edit_template']??$_GET['use_template']??0);
   $template_post=$template_id?get_post($template_id):null;
   if(!$template_post||$template_post->post_type!==self::TEMPLATE)$template_post=null;
@@ -163,7 +184,8 @@ final class UA_Forms {
    echo '</div><div class="uaf-template-card-body"><h2>'.esc_html($template->post_title).'</h2><p>'.esc_html(count($fields).' '.$this->message('fields','полів')).' · '.esc_html($builtin?$this->message('Built-in','Вбудований'):$this->message('My template','Мій шаблон')).'</p>';
    $dependencies=UAF_Integrations::check_dependencies(array('schema'=>$schema,'settings'=>$settings));
    foreach($dependencies as $dependency)echo '<div class="notice notice-warning inline"><p>'.esc_html($dependency['message']).' <a href="'.esc_url($dependency['install_url']).'">'.esc_html($this->message('Install / connect','Встановити / підключити')).'</a></p></div>';
-   echo '<p><a class="button button-primary" href="'.esc_url(admin_url('admin.php?page=ua-forms&use_template='.$id)).'">'.esc_html($this->message('Use template','Створити форму')).'</a>';
+   $use_url=wp_nonce_url(admin_url('admin.php?page=ua-forms&use_template='.$id),'uaf_use_template_'.$id);
+   echo '<p><a class="button button-primary" href="'.esc_url($use_url).'">'.esc_html($this->message('Use template','Створити форму')).'</a>';
    if(!$builtin){
     echo ' <a class="button" href="'.esc_url(admin_url('admin.php?page=ua-forms&edit_template='.$id)).'">'.esc_html($this->message('Edit template','Редагувати')).'</a>';
     $delete=wp_nonce_url(admin_url('admin-post.php?action=uaf_delete_template&template_id='.$id),'uaf_delete_template_'.$id);
