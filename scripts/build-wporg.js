@@ -52,7 +52,7 @@ adminPhp = adminPhp.split(String.fromCharCode(10)).filter(line =>
 
 // The Free build omits the Pro calculator palette and keeps server-side access closed.
 adminPhp = adminPhp.replace(
-  /  if \(class_exists\('UAF_PayBox'\) && UAF_PayBox::is_premium\(\)\) \{\\s*\$palette_fields\['calculator'\] = [^;]+;\\s*\}\\s*/,
+  /  if \(class_exists\('UAF_PayBox'\) && UAF_PayBox::is_premium\(\)\) \{\s*\$palette_fields\['calculator'\] = [^;]+;\s*\}\s*/,
   ''
 );
 builderPhp = builderPhp.replace(
@@ -86,6 +86,7 @@ if (fs.existsSync(path.join(root, 'includes'))) {
 }
 // Copy the sanitized admin module after the directory copy so the original Pro file cannot overwrite it.
 write(path.join(output, 'includes', 'class-uaf-admin.php'), adminPhp);
+write(path.join(output, 'includes', 'class-uaf-builder.php'), builderPhp);
 fs.rmSync(path.join(output, 'includes', 'class-uaf-github-updater.php'), { force: true });
 fs.rmSync(path.join(output, 'includes', 'class-uaf-paybox.php'), { force: true });
 
