@@ -50,3 +50,8 @@
 .uaf-template-card-body h2{font-size:15px;margin:0 0 6px}
 .uaf-template-card-body p{margin:8px 0}
 .uaf-template-card-body .notice{margin:8px 0}
+
+.uaf-field-handle{touch-action:none;user-select:none;-webkit-user-select:none}
+.uaf-field-dragging{cursor:grabbing!important}
+.uaf-field-dragging .uaf-cell-canvas{transition:border-color .12s,background-color .12s}
+.uaf-cell-canvas.uaf-drop-target{border:2px dashed #2271b1;background:#f0f6fc}
