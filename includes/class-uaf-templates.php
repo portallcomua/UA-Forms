@@ -215,7 +215,7 @@ final class UAF_Templates {
         }
         return array(
             'email' => sanitize_email($settings['email'] ?? ''),
-            'subject' => sanitize_text_field($settings['subject'] ?? 'New message from {form_title}'),
+            'subject' => sanitize_text_field($settings['subject'] ?? uaf_t('Нове повідомлення з форми «{form_title}»', 'New message from "{form_title}"')),
             'submit_label' => sanitize_text_field($settings['submit_label'] ?? ''),
             'success_message' => sanitize_text_field($settings['success_message'] ?? 'Thank you! Your message has been sent.'),
             'uapm_required' => !empty($settings['uapm_required']),
