@@ -69,7 +69,7 @@ function render(){
   const ratio=block.ratio||'';
   let h='<section class="uaf-block" data-block-id="'+esc(block.id)+'">';
   h+='<header class="uaf-block-header"><span class="uaf-block-handle" title="'+tr('Drag block','Перетягніть блок')+'">⠿</span><strong>'+tr('Block','Блок')+' '+(index+1)+'</strong>';
-  h+='<input class="uaf-block-title" type="text" value="'+esc(block.title||'')+'" placeholder="'+tr('Section title (optional)','Назва секції (необов’язково'))+'">';
+  h+='<input class="uaf-block-title" type="text" value="'+esc(block.title||'')+'" placeholder="'+tr('Section title (optional)','Назва секції (необов’язково')+'">';
   h+='<label>'+tr('Cells','Ячейки')+' <select class="uaf-block-cells-count">';
   for(let n=1;n<=4;n++)h+='<option value="'+n+'" '+(cells===n?'selected':'')+'>'+n+'</option>';
   h+='</select></label>';
