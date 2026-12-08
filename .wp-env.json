@@ -1,0 +1,8 @@
+{
+  "core": "WordPress/WordPress#6.0",
+  "phpVersion": "7.4",
+  "testsEnvironment": false,
+  "mappings": {
+    "wp-content/plugins/ua-forms": "."
+  }
+}
