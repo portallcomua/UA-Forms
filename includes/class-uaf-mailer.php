@@ -258,6 +258,41 @@ final class UAF_Mailer {
     }
 
     /**
+     * Verify the signed arithmetic CAPTCHA for a form submission.
+     *
+     * @param int    $form_id Form ID.
+     * @param int    $started Signed form start timestamp.
+     * @param string $token Encoded CAPTCHA token.
+     * @param mixed  $answer Submitted answer.
+     * @return bool
+     */
+    public static function verify_captcha($form_id, $started, $token, $answer) {
+        $decoded = base64_decode(sanitize_text_field($token), true);
+        $parts = $decoded ? explode('|', $decoded, 2) : array();
+        if (count($parts) !== 2 || !hash_equals(hash_hmac('sha256', $parts[0], wp_salt('auth')), $parts[1])) {
+            return false;
+        }
+
+        $numbers = explode(':', $parts[0]);
+        if (count($numbers) === 4) {
+            if ((int) $numbers[0] !== (int) $form_id || (int) $numbers[3] !== (int) $started) {
+                return false;
+            }
+            $captcha_a = (int) $numbers[1];
+            $captcha_b = (int) $numbers[2];
+        } elseif (count($numbers) === 2) {
+            // Accept cached forms created before the signed form/time payload update.
+            $captcha_a = (int) $numbers[0];
+            $captcha_b = (int) $numbers[1];
+        } else {
+            return false;
+        }
+
+        $answer = is_scalar($answer) && preg_match('/^\\d+$/', (string) $answer) ? (int) $answer : -1;
+        return $answer === ($captcha_a + $captcha_b);
+    }
+
+    /**
      * Validate and process one front-end form submission.
      */
     public static function handle_submission() {
@@ -277,30 +312,10 @@ final class UAF_Mailer {
         if (!$started || time() - $started < 3 || time() - $started > DAY_IN_SECONDS) {
             wp_send_json_error(array('message' => uaf_t('Зачекайте кілька секунд і спробуйте ще раз.', 'Please wait a few seconds and try again.')), 400);
         }
-        $captcha_token = base64_decode(sanitize_text_field(wp_unslash($_POST['uaf_captcha_token'] ?? '')), true);
-        $captcha_parts = $captcha_token ? explode('|', $captcha_token, 2) : array();
-        if (count($captcha_parts) !== 2 || !hash_equals(hash_hmac('sha256', $captcha_parts[0], wp_salt('auth')), $captcha_parts[1])) {
+        $captcha_token = sanitize_text_field(wp_unslash($_POST['uaf_captcha_token'] ?? ''));
+        $answer = wp_unslash($_POST['uaf_captcha_answer'] ?? '');
+        if (!self::verify_captcha($form_id, $started, $captcha_token, $answer)) {
             wp_send_json_error(array('message' => uaf_t('Перевірка безпеки не пройдена.', 'Security check failed.')), 400);
-        }
-        $numbers = explode(':', $captcha_parts[0]);
-        $captcha_a = 0;
-        $captcha_b = 0;
-        if (count($numbers) === 4) {
-            if ((int) $numbers[0] !== $form_id || (int) $numbers[3] !== $started) {
-                wp_send_json_error(array('message' => uaf_t('Перевірка безпеки не пройдена.', 'Security check failed.')), 400);
-            }
-            $captcha_a = (int) $numbers[1];
-            $captcha_b = (int) $numbers[2];
-        } elseif (count($numbers) === 2) {
-            // Accept already-open cached forms created before the signed form/time payload update.
-            $captcha_a = (int) $numbers[0];
-            $captcha_b = (int) $numbers[1];
-        } else {
-            wp_send_json_error(array('message' => uaf_t('Перевірка безпеки не пройдена.', 'Security check failed.')), 400);
-        }
-        $answer = absint($_POST['uaf_captcha_answer'] ?? -1);
-        if ($answer !== ($captcha_a + $captcha_b)) {
-            wp_send_json_error(array('message' => uaf_t('Неправильна відповідь на перевірку.', 'The security answer is incorrect.')), 400);
         }
 
         $ip = sanitize_text_field($_SERVER['REMOTE_ADDR'] ?? '');
