@@ -94,6 +94,16 @@ $form_id = wp_insert_post(array(
 uaf_test_assert(!is_wp_error($form_id) && $form_id, 'A form can be created.');
 update_post_meta($form_id, '_uaf_schema', UAF_Schema::normalize($contact_schema));
 update_post_meta($form_id, '_uaf_form_settings', UAF_Mailer::sanitize_settings(array()));
+$captcha_started = time() - 5;
+$captcha_payload = (int) $form_id . ':3:4:' . $captcha_started;
+$captcha_token = base64_encode($captcha_payload . '|' . hash_hmac('sha256', $captcha_payload, wp_salt('auth')));
+uaf_test_assert(UAF_Mailer::verify_captcha($form_id, $captcha_started, $captcha_token, '7'), 'A valid form-bound HMAC CAPTCHA is accepted.');
+uaf_test_assert(!UAF_Mailer::verify_captcha($form_id + 1, $captcha_started, $captcha_token, '7'), 'A CAPTCHA token cannot be reused on another form.');
+uaf_test_assert(!UAF_Mailer::verify_captcha($form_id, $captcha_started + 1, $captcha_token, '7'), 'The CAPTCHA token binds the original form start timestamp.');
+uaf_test_assert(!UAF_Mailer::verify_captcha($form_id, $captcha_started, $captcha_token, '-7'), 'Negative answers cannot bypass the arithmetic CAPTCHA.');
+$legacy_captcha_payload = '3:4';
+$legacy_captcha_token = base64_encode($legacy_captcha_payload . '|' . hash_hmac('sha256', $legacy_captcha_payload, wp_salt('auth')));
+uaf_test_assert(UAF_Mailer::verify_captcha($form_id, $captcha_started, $legacy_captcha_token, '7'), 'Previously cached forms keep their short-term CAPTCHA compatibility.');
 $rendered = do_shortcode('[ua_form id="' . (int) $form_id . '"]');
 uaf_test_assert(strpos($rendered, '<form') !== false && strpos($rendered, 'uaf_fields[name]') !== false, 'The ua_form shortcode renders a working form.');
 $block_rendered = UAF_Widget::render_block(array('formId' => (int) $form_id));
