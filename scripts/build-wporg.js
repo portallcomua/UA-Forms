@@ -26,12 +26,17 @@ let adminPhp = read(path.join(root, 'includes', 'class-uaf-admin.php'));
 
 // Free keeps all form functionality, but excludes the Pro Pay Box bridge and
 // the private GitHub updater from both the entry point and admin controller.
+php = php.split(String.fromCharCode(10)).filter(line =>
+  !line.includes("if (file_exists(UAF_PATH . 'includes/class-uaf-paybox.php')) {") &&
+  !line.includes("require_once UAF_PATH . 'includes/class-uaf-paybox.php';") &&
+  !line.includes("if (class_exists('UAF_PayBox')) {") &&
+  !line.includes("UAF_PayBox::boot();")
+).join(String.fromCharCode(10));
+
 adminPhp = adminPhp.split(String.fromCharCode(10)).filter(line =>
-  !line.includes("add_action('init',[$this,'register_paybox_service'],30);") &&
-  !line.includes("add_action('admin_post_uaf_refresh_price',[$this,'refresh_price']);") &&
   !line.includes("add_action('admin_post_uaf_check_updates',[$this,'check_updates']);") &&
-  !line.includes("add_action('uapm_pro_access_changed',[$this,'uapm_access_changed'],10,5);") &&
-  !line.includes("if(file_exists(UAF_PATH.'includes/class-uaf-github-updater.php'))")
+  !line.includes("if(file_exists(UAF_PATH.'includes/class-uaf-github-updater.php'))") &&
+  !line.includes("if (class_exists('UAF_PayBox')) : UAF_PayBox::render_settings(); endif;")
 ).join(String.fromCharCode(10));
 
 adminPhp = replaceRequired(
