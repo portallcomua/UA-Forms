@@ -336,15 +336,24 @@ $pending_row = $wpdb->get_row($wpdb->prepare(
     $subscription_form
 ));
 uaf_test_assert($pending_row && $pending_row->status === 'pending' && $pending_row->confirm_hash !== '', 'Double opt-in stores a confirmation hash before activation.');
-uaf_test_assert(!empty($GLOBALS['uaf_test_mail']) && strpos($GLOBALS['uaf_test_mail'][count($GLOBALS['uaf_test_mail']) - 1]['message'], 'uaf_confirm=') !== false, 'The confirmation email contains a confirmation link.');
+$confirmation_body = $GLOBALS['uaf_test_mail'][count($GLOBALS['uaf_test_mail']) - 1]['message'];
+uaf_test_assert(strpos($confirmation_body, 'uaf_confirm=') !== false, 'The confirmation email contains a confirmation link.');
+preg_match('/uaf_confirm=([A-Za-z0-9]+)/', $confirmation_body, $confirm_match);
+uaf_test_assert(!empty($confirm_match[1]), 'The double opt-in token can be extracted from the email link.');
+uaf_test_assert(UAF_Subscriptions::confirm_subscriber((int) $pending_row->id, $confirm_match[1]), 'A valid double opt-in token activates the subscriber.');
+$confirmed_row = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$subscribers_table} WHERE id = %d", (int) $pending_row->id));
+uaf_test_assert($confirmed_row && $confirmed_row->status === 'active' && $confirmed_row->confirm_hash === '', 'Confirmed subscribers become active and their confirmation token is invalidated.');
 
-$wpdb->update($subscribers_table, array('status' => 'active', 'confirm_hash' => ''), array('id' => (int) $pending_row->id));
 update_post_meta($subscription_form, '_uaf_form_settings', UAF_Mailer::sanitize_settings(array(
     'subscription' => array('post_type' => 'post', 'taxonomy' => 'category', 'term_ids' => array($term_b_id)),
 )));
 $updated = UAF_Subscriptions::subscribe('uaf-pending@example.test', $subscription_form);
 $updated_row = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$subscribers_table} WHERE id = %d", (int) $pending_row->id));
 uaf_test_assert($updated === true && json_decode($updated_row->term_ids, true) === array($term_b_id), 'An active subscriber can update selected categories without repeating confirmation.');
+$unsubscribe_token = hash_hmac('sha256', 'uaf_unsubscribe_' . (int) $pending_row->id, wp_salt('auth'));
+uaf_test_assert(UAF_Subscriptions::unsubscribe_subscriber((int) $pending_row->id, $unsubscribe_token), 'A valid one-click unsubscribe token deactivates the subscriber.');
+$unsubscribed_row = $wpdb->get_row($wpdb->prepare("SELECT status FROM {$subscribers_table} WHERE id = %d", (int) $pending_row->id));
+uaf_test_assert($unsubscribed_row && $unsubscribed_row->status === 'unsubscribed', 'Unsubscribe status is persisted.');
 
 delete_option('uaf_subscribers_legacy_migrated');
 $legacy_ids = array();
@@ -372,6 +381,13 @@ $legacy_pending = $wpdb->get_row($wpdb->prepare(
     'legacy-pending@example.test'
 ));
 uaf_test_assert($legacy_pending && $legacy_pending->confirm_hash === hash('sha256', 'legacy-confirm-token'), 'Legacy pending confirmation hashes are preserved.');
+uaf_test_assert(UAF_Subscriptions::confirm_legacy_subscriber($legacy_ids['pending'], 'legacy-confirm-token'), 'Legacy pending confirmation links remain valid after migration.');
+$legacy_pending_row = $wpdb->get_row($wpdb->prepare("SELECT status FROM {$subscribers_table} WHERE email = %s AND form_id = 0", 'legacy-pending@example.test'));
+uaf_test_assert($legacy_pending_row && $legacy_pending_row->status === 'active', 'Legacy confirmation activates the migrated subscriber.');
+$legacy_unsubscribe_token = hash_hmac('sha256', 'uaf_unsubscribe_' . (int) $legacy_ids['active'], wp_salt('auth'));
+uaf_test_assert(UAF_Subscriptions::unsubscribe_legacy_subscriber($legacy_ids['active'], $legacy_unsubscribe_token), 'Legacy one-click unsubscribe links remain valid after migration.');
+$legacy_active_row = $wpdb->get_row($wpdb->prepare("SELECT status FROM {$subscribers_table} WHERE email = %s AND form_id = 0", 'legacy-active@example.test'));
+uaf_test_assert($legacy_active_row && $legacy_active_row->status === 'unsubscribed', 'Legacy unsubscribe status is synchronized to the new subscriber table.');
 
 $GLOBALS['uaf_test_premium'] = true;
 add_filter('pre_http_request', function($pre, $args, $url) {
