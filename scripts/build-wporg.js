@@ -24,6 +24,8 @@ fs.mkdirSync(path.join(output, 'assets'), { recursive: true });
 let php = read(path.join(root, 'ua-forms.php'));
 let adminPhp = read(path.join(root, 'includes', 'class-uaf-admin.php'));
 let builderPhp = read(path.join(root, 'includes', 'class-uaf-builder.php'));
+let rendererPhp = read(path.join(root, 'includes', 'class-uaf-renderer.php'));
+let mailerPhp = read(path.join(root, 'includes', 'class-uaf-mailer.php'));
 
 // Free keeps every form feature but does not load the Pro payment bridge or updater.
 php = php.replace(
@@ -59,12 +61,20 @@ builderPhp = builderPhp.replace(
   /return class_exists\('UAF_PayBox'\) && UAF_PayBox::is_premium\(\);/,
   'return false;'
 );
-if (/UAF_PayBox|UAF_GitHub_Updater|upb_|allowed_install|uaf_free_site/.test(adminPhp + builderPhp)) {
+rendererPhp = rendererPhp.replace(
+  /\(!class_exists\('UAF_PayBox'\) \|\| !UAF_PayBox::is_premium\(\)\)/g,
+  'true'
+);
+mailerPhp = mailerPhp.replace(
+  /\(!class_exists\('UAF_PayBox'\) \|\| !UAF_PayBox::is_premium\(\)\)/g,
+  'true'
+);
+if (/UAF_PayBox|UAF_GitHub_Updater|upb_|allowed_install|uaf_free_site/.test(adminPhp + builderPhp + rendererPhp + mailerPhp)) {
   fail('Pro-only payment or updater code remained in Free admin/builder PHP');
 }
 
 if (
-  /upb_|UAF_PayBox|UAF_GitHub_Updater|class-uaf-github-updater|uaf_pro_user_id|allowed_install|uaf_free_site/.test(php + adminPhp + builderPhp) ||
+  /upb_|UAF_PayBox|UAF_GitHub_Updater|class-uaf-github-updater|uaf_pro_user_id|allowed_install|uaf_free_site/.test(php + adminPhp + builderPhp + rendererPhp + mailerPhp) ||
   (php + adminPhp).includes('UAPM\\\\PayBox')
 ) {
   fail('paid checkout, private updater, or hostname lock remained in Free PHP');
@@ -87,6 +97,8 @@ if (fs.existsSync(path.join(root, 'includes'))) {
 // Copy the sanitized admin module after the directory copy so the original Pro file cannot overwrite it.
 write(path.join(output, 'includes', 'class-uaf-admin.php'), adminPhp);
 write(path.join(output, 'includes', 'class-uaf-builder.php'), builderPhp);
+write(path.join(output, 'includes', 'class-uaf-renderer.php'), rendererPhp);
+write(path.join(output, 'includes', 'class-uaf-mailer.php'), mailerPhp);
 fs.rmSync(path.join(output, 'includes', 'class-uaf-github-updater.php'), { force: true });
 fs.rmSync(path.join(output, 'includes', 'class-uaf-paybox.php'), { force: true });
 
