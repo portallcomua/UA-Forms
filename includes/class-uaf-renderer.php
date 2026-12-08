@@ -181,15 +181,19 @@ final class UAF_Renderer {
             $select_common = str_replace('name="' . esc_attr($name) . '"', 'name="' . esc_attr($select_name) . '"', $common);
             echo '<select' . $select_common . ($multiple ? ' multiple' : '') . '>';
             if (!$multiple) echo '<option value="">' . esc_html(uaf_t('Оберіть…', 'Choose…')) . '</option>';
+            $default_values = array_map('trim', explode(',', $default));
             foreach ((array) ($field['options'] ?? array()) as $option) {
-                echo '<option value="' . esc_attr($option) . '">' . esc_html($option) . '</option>';
+                $selected = in_array((string) $option, $default_values, true) ? ' selected' : '';
+                echo '<option value="' . esc_attr($option) . '"' . $selected . '>' . esc_html($option) . '</option>';
             }
             echo '</select>';
         } elseif ($type === 'radio' || $type === 'checkbox') {
             echo '<div class="uaf-choice-group"' . ($type === 'checkbox' && $required ? ' data-uaf-required="1"' : '') . '>';
+            $default_values = array_map('trim', explode(',', $default));
             foreach ((array) ($field['options'] ?? array()) as $option) {
                 $choice_name = $type === 'checkbox' ? $name . '[]' : $name;
-                echo '<label class="uaf-choice"><input type="' . esc_attr($type) . '" name="' . esc_attr($choice_name) . '" value="' . esc_attr($option) . '"' . ($type === 'radio' && $required ? ' required' : '') . '> ' . esc_html($option) . '</label>';
+                $checked = in_array((string) $option, $default_values, true) ? ' checked' : '';
+                echo '<label class="uaf-choice"><input type="' . esc_attr($type) . '" name="' . esc_attr($choice_name) . '" value="' . esc_attr($option) . '"' . $checked . ($type === 'radio' && $required ? ' required' : '') . '> ' . esc_html($option) . '</label>';
             }
             echo '</div>';
         } elseif ($type === 'file' || $type === 'image') {
