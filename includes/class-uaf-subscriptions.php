@@ -7,7 +7,7 @@ if (!defined('ABSPATH')) {
 }
 
 final class UAF_Subscriptions {
-    const DB_VERSION = '2.0.0';
+    const DB_VERSION = '2.1.0';
 
     /**
      * Register subscription lifecycle hooks and ensure the table exists.
@@ -18,6 +18,7 @@ final class UAF_Subscriptions {
         add_action('transition_post_status', array(__CLASS__, 'queue_new_content'), 10, 3);
         add_action('uaf_prepare_digest', array(__CLASS__, 'prepare_digest'), 10, 1);
         add_action('uaf_send_digest_batch', array(__CLASS__, 'send_digest_batch'), 10, 2);
+        add_action('before_delete_post', array(__CLASS__, 'cleanup_post_queue'));
     }
 
     /**
@@ -58,6 +59,23 @@ final class UAF_Subscriptions {
             KEY last_sent_post_id (last_sent_post_id)
         ) {$charset};";
         dbDelta($sql);
+
+        $queue_table = $wpdb->prefix . 'uaf_digest_queue';
+        $queue_sql = "CREATE TABLE {$queue_table} (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            post_id bigint(20) unsigned NOT NULL,
+            subscriber_id bigint(20) unsigned NOT NULL,
+            status varchar(20) NOT NULL DEFAULT 'pending',
+            attempts tinyint(3) unsigned NOT NULL DEFAULT 0,
+            last_error text NULL,
+            created_at datetime NOT NULL,
+            sent_at datetime NULL,
+            PRIMARY KEY  (id),
+            UNIQUE KEY subscriber_post (subscriber_id,post_id),
+            KEY post_status (post_id,status,id)
+        ) {$charset};";
+        dbDelta($queue_sql);
+
         update_option('uaf_subscribers_db_version', self::DB_VERSION, false);
     }
 
@@ -275,9 +293,11 @@ final class UAF_Subscriptions {
         if (!isset($taxonomies[$post->post_type]) || get_post_meta($post->ID, '_uaf_notified', true)) {
             return;
         }
-        update_post_meta($post->ID, '_uaf_notified', 1);
         if (!wp_next_scheduled('uaf_prepare_digest', array((int) $post->ID))) {
-            wp_schedule_single_event(time() + 60, 'uaf_prepare_digest', array((int) $post->ID));
+            $scheduled = wp_schedule_single_event(time() + 60, 'uaf_prepare_digest', array((int) $post->ID));
+            if ($scheduled) {
+                update_post_meta($post->ID, '_uaf_notified', 1);
+            }
         }
     }
 
@@ -287,16 +307,56 @@ final class UAF_Subscriptions {
      * @param int $post_id Published post ID.
      */
     public static function prepare_digest($post_id) {
-        $post = get_post(absint($post_id));
+        global $wpdb;
+        $post_id = absint($post_id);
+        $post = get_post($post_id);
         if (!$post || $post->post_status !== 'publish') {
             return;
         }
-        $types = array('post' => 'category', 'product' => 'product_cat', 'hp_listing' => 'hp_listing_category');
-        if (!isset($types[$post->post_type])) {
+
+        $taxonomies = array('post' => 'category', 'product' => 'product_cat', 'hp_listing' => 'hp_listing_category');
+        if (!isset($taxonomies[$post->post_type])) {
             return;
         }
-        if (!wp_next_scheduled('uaf_send_digest_batch', array((int) $post->ID, 0))) {
-            wp_schedule_single_event(time() + 5, 'uaf_send_digest_batch', array((int) $post->ID, 0));
+        $taxonomy = $taxonomies[$post->post_type];
+        if (!taxonomy_exists($taxonomy)) {
+            return;
+        }
+
+        $post_terms = wp_get_post_terms($post_id, $taxonomy, array('fields' => 'ids'));
+        if (is_wp_error($post_terms)) {
+            return;
+        }
+        $post_terms = array_map('intval', $post_terms);
+
+        $subscribers_table = $wpdb->prefix . 'uaf_subscribers';
+        $queue_table = $wpdb->prefix . 'uaf_digest_queue';
+        $subscribers = $wpdb->get_results($wpdb->prepare(
+            "SELECT id, term_ids FROM {$subscribers_table} WHERE status = 'active' AND post_type = %s AND last_sent_post_id <> %d ORDER BY id ASC",
+            $post->post_type,
+            $post_id
+        ));
+
+        foreach ((array) $subscribers as $subscriber) {
+            $selected_terms = json_decode((string) $subscriber->term_ids, true);
+            $selected_terms = is_array($selected_terms) ? array_map('intval', $selected_terms) : array();
+            if ($selected_terms && !array_intersect($selected_terms, $post_terms)) {
+                continue;
+            }
+            $wpdb->query($wpdb->prepare(
+                "INSERT IGNORE INTO {$queue_table} (post_id, subscriber_id, status, attempts, created_at) VALUES (%d, %d, 'pending', 0, %s)",
+                $post_id,
+                (int) $subscriber->id,
+                current_time('mysql')
+            ));
+        }
+
+        $pending = (int) $wpdb->get_var($wpdb->prepare(
+            "SELECT COUNT(*) FROM {$queue_table} WHERE post_id = %d AND status = 'pending' AND attempts < 3",
+            $post_id
+        ));
+        if ($pending && !wp_next_scheduled('uaf_send_digest_batch', array($post_id, 0))) {
+            wp_schedule_single_event(time() + 5, 'uaf_send_digest_batch', array($post_id, 0));
         }
     }
 
@@ -309,67 +369,103 @@ final class UAF_Subscriptions {
     public static function send_digest_batch($post_id, $last_id = 0) {
         global $wpdb;
         $post_id = absint($post_id);
-        $last_id = absint($last_id);
         $post = get_post($post_id);
         if (!$post || $post->post_status !== 'publish') {
             return;
         }
+
         $taxonomies = array('post' => 'category', 'product' => 'product_cat', 'hp_listing' => 'hp_listing_category');
         if (!isset($taxonomies[$post->post_type])) {
             return;
         }
-        $taxonomy = $taxonomies[$post->post_type];
-        $table = $wpdb->prefix . 'uaf_subscribers';
-        $rows = $wpdb->get_results($wpdb->prepare(
-            "SELECT * FROM {$table} WHERE status = 'active' AND post_type = %s AND id > %d AND last_sent_post_id <> %d ORDER BY id ASC LIMIT 50",
-            $post->post_type,
-            $last_id,
+
+        $queue_table = $wpdb->prefix . 'uaf_digest_queue';
+        $subscribers_table = $wpdb->prefix . 'uaf_subscribers';
+        $wpdb->query($wpdb->prepare(
+            "UPDATE {$queue_table} q LEFT JOIN {$subscribers_table} s ON s.id = q.subscriber_id
+             SET q.status = 'cancelled'
+             WHERE q.post_id = %d AND q.status = 'pending' AND (s.id IS NULL OR s.status <> 'active')",
             $post_id
         ));
-        if (!$rows) {
-            return;
-        }
 
-        $post_terms = wp_get_post_terms($post_id, $taxonomy, array('fields' => 'ids'));
-        $post_terms = is_wp_error($post_terms) ? array() : array_map('intval', $post_terms);
-        $title = get_the_title($post_id);
-        $excerpt = wp_trim_words(wp_strip_all_tags(strip_shortcodes($post->post_excerpt ?: $post->post_content)), 45, '…');
-        $price = '';
-        if ($post->post_type === 'product' && function_exists('wc_get_product')) {
-            $product = wc_get_product($post_id);
-            if ($product) {
-                $price = $product->get_price_html();
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT q.id AS queue_id, q.subscriber_id, q.attempts, s.email
+             FROM {$queue_table} q
+             INNER JOIN {$subscribers_table} s ON s.id = q.subscriber_id
+             WHERE q.post_id = %d AND q.status = 'pending' AND q.attempts < 3 AND s.status = 'active'
+             ORDER BY q.attempts ASC, q.id ASC
+             LIMIT 50",
+            $post_id
+        ));
+
+        if ($rows) {
+            $title = get_the_title($post_id);
+            $excerpt = wp_trim_words(wp_strip_all_tags(strip_shortcodes($post->post_excerpt ?: $post->post_content)), 45, '…');
+            $price = '';
+            if ($post->post_type === 'product' && function_exists('wc_get_product')) {
+                $product = wc_get_product($post_id);
+                if ($product) {
+                    $price = $product->get_price_html();
+                }
+            }
+            $content_url = get_permalink($post_id);
+
+            foreach ($rows as $row) {
+                $token = hash_hmac('sha256', 'uaf_unsubscribe_' . (int) $row->subscriber_id, wp_salt('auth'));
+                $unsubscribe_url = add_query_arg(array(
+                    'uaf_unsubscribe' => $token,
+                    'uaf_sub' => (int) $row->subscriber_id,
+                ), home_url('/'));
+
+                $body = '<h2>' . esc_html($title) . '</h2>';
+                if ($price !== '') {
+                    $body .= '<p>' . wp_kses_post($price) . '</p>';
+                }
+                $body .= '<p>' . esc_html($excerpt) . '</p>';
+                $body .= '<p><a href="' . esc_url($content_url) . '">' . esc_html(uaf_t('Читати далі', 'Read more')) . '</a></p>';
+                $body .= '<p><a href="' . esc_url($unsubscribe_url) . '">' . esc_html(uaf_t('Відписатися від розсилки', 'Unsubscribe')) . '</a></p>';
+
+                $attempts = (int) $row->attempts + 1;
+                $sent = wp_mail($row->email, $title, $body, array('Content-Type: text/html; charset=UTF-8'));
+                $wpdb->update(
+                    $queue_table,
+                    array(
+                        'status' => $sent ? 'sent' : ($attempts >= 3 ? 'failed' : 'pending'),
+                        'attempts' => $attempts,
+                        'last_error' => $sent ? '' : 'wp_mail returned false',
+                        'sent_at' => $sent ? current_time('mysql') : null,
+                    ),
+                    array('id' => (int) $row->queue_id)
+                );
+
+                if ($sent) {
+                    $wpdb->update(
+                        $subscribers_table,
+                        array('last_sent_post_id' => $post_id),
+                        array('id' => (int) $row->subscriber_id)
+                    );
+                }
             }
         }
-        $content_url = get_permalink($post_id);
-        $last_processed = $last_id;
 
-        foreach ($rows as $subscriber) {
-            $last_processed = (int) $subscriber->id;
-            $selected_terms = json_decode((string) $subscriber->term_ids, true);
-            $selected_terms = is_array($selected_terms) ? array_map('intval', $selected_terms) : array();
-            if ($selected_terms && !array_intersect($selected_terms, $post_terms)) {
-                continue;
-            }
-
-            $token = '';
-            // The raw unsubscribe token is generated at subscribe time; derive a stable signed one for this message.
-            $token = hash_hmac('sha256', 'uaf_unsubscribe_' . $subscriber->id, wp_salt('auth'));
-            $unsubscribe_url = add_query_arg(array('uaf_unsubscribe' => $token, 'uaf_sub' => (int) $subscriber->id), home_url('/'));
-            $body = '<h2>' . esc_html($title) . '</h2>';
-            if ($price !== '') {
-                $body .= '<p>' . wp_kses_post($price) . '</p>';
-            }
-            $body .= '<p>' . esc_html($excerpt) . '</p><p><a href="' . esc_url($content_url) . '">' . esc_html(uaf_t('Читати далі', 'Read more')) . '</a></p>';
-            $body .= '<p><a href="' . esc_url($unsubscribe_url) . '">' . esc_html(uaf_t('Відписатися від розсилки', 'Unsubscribe')) . '</a></p>';
-            if (wp_mail($subscriber->email, $title, $body, array('Content-Type: text/html; charset=UTF-8'))) {
-                $wpdb->update($table, array('last_sent_post_id' => $post_id), array('id' => (int) $subscriber->id));
-            }
+        $pending = (int) $wpdb->get_var($wpdb->prepare(
+            "SELECT COUNT(*) FROM {$queue_table} WHERE post_id = %d AND status = 'pending' AND attempts < 3",
+            $post_id
+        ));
+        if ($pending && !wp_next_scheduled('uaf_send_digest_batch', array($post_id, 0))) {
+            wp_schedule_single_event(time() + 15, 'uaf_send_digest_batch', array($post_id, 0));
         }
+    }
 
-        if (count($rows) === 50) {
-            wp_schedule_single_event(time() + 15, 'uaf_send_digest_batch', array($post_id, $last_processed));
-        }
+    /**
+     * Remove queued notifications when their content is permanently deleted.
+     *
+     * @param int $post_id Deleted post ID.
+     */
+    public static function cleanup_post_queue($post_id) {
+        global $wpdb;
+        $table = $wpdb->prefix . 'uaf_digest_queue';
+        $wpdb->delete($table, array('post_id' => absint($post_id)), array('%d'));
     }
 
     /**
