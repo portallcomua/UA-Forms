@@ -53,10 +53,7 @@ final class UAF_Builder {
         $columns = min(4, max(1, absint($_POST['columns'] ?? 2)));
         $raw = json_decode(wp_unslash($_POST['schema'] ?? '[]'), true);
         $schema = UAF_Schema::normalize($raw, $columns);
-        $old_schema = $id
-            ? UAF_Schema::normalize(get_post_meta($id, '_uaf_schema', true), get_post_meta($id, '_uaf_columns', true) ?: 1)
-            : array('version' => 2, 'blocks' => array());
-        if (self::has_calculator($schema) && !self::has_calculator($old_schema) && !self::can_use_calculator()) {
+        if (self::has_calculator($schema) && !self::can_use_calculator()) {
             wp_send_json_error(array('message' => uaf_t('Поле «Калькулятор» доступне лише в UA Forms PRO.', 'The Calculator field is available only in UA Forms Pro.')), 403);
         }
 
