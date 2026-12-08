@@ -83,7 +83,7 @@ function setupCalculator(form){
   });
  });
 }
-document.addEventListener('DOMContentLoaded',()=>document.querySelectorAll('.uaf-form').forEach(form=>{setupWizard(form);setupCalculator(form);setupImagePreviews(form);setupMessengerLinks(form);}));
+document.addEventListener('DOMContentLoaded',()=>document.querySelectorAll('.uaf-form').forEach(form=>{setupWizard(form);setupCalculator(form);setupImagePreviews(form);setupMessengerLinks(form);form.querySelectorAll('[data-uaf-phone]').forEach(input=>{if(input.value)applyPhoneMask(input);});}));
 document.addEventListener('submit',function(e){
  const f=e.target.closest('.uaf-form');if(!f)return;e.preventDefault();
  if(!validateCheckboxGroups(f))return;
@@ -95,22 +95,29 @@ document.addEventListener('submit',function(e){
 function applyPhoneMask(input, requestedCaret){
  const mask=input.getAttribute('data-uaf-phone-mask')||'+38 (099) 999-99-99';
  const source=String(input.value||'');
+ if(!source)return;
  const caret=Number.isInteger(requestedCaret)?requestedCaret:(input.selectionStart===null?source.length:input.selectionStart);
  const beforeDigits=(source.slice(0,caret).match(/\d/g)||[]).length;
  const first=mask.indexOf('9');
- const prefix=(first>0?(mask.slice(0,first).match(/\d/g)||[]).join(''):'');
+ const beforeMask=first>0?mask.slice(0,first):'';
+ const fixedPrefix=(beforeMask.match(/\d/g)||[]).join('');
+ const open=beforeMask.indexOf('(');
+ const countryPrefix=(open>=0?beforeMask.slice(0,open):beforeMask).replace(/\D/g,'');
+ const localPrefix=open>=0?(beforeMask.slice(open+1).match(/\d/g)||[]).join(''):'';
  let digits=(source.match(/\d/g)||[]).join('');
- if(prefix&&digits.startsWith(prefix))digits=digits.slice(prefix.length);
- const target=Math.max(0,beforeDigits-prefix.length);
- const maxDigits=(mask.match(/9/g)||[]).length;
- digits=digits.slice(0,maxDigits);
+ let removed=0;
+ if(fixedPrefix&&digits.startsWith(fixedPrefix))removed=fixedPrefix.length;
+ else if(countryPrefix&&digits.startsWith(countryPrefix))removed=countryPrefix.length;
+ else if(localPrefix&&digits.startsWith(localPrefix))removed=localPrefix.length;
+ digits=digits.slice(removed).slice(0,(mask.match(/9/g)||[]).length);
+ const target=Math.max(0,beforeDigits-removed);
  let out='',index=0,position=0;
  for(let i=0;i<mask.length;i++){
   if(mask[i]==='9'){
    if(index>=digits.length)break;
    out+=digits[index++];
    if(index<=target)position=out.length;
-  }else if(index<digits.length||i===0){
+  }else if(index<digits.length||i===0||i<first){
    out+=mask[i];
    if(index<=target)position=out.length;
   }
