@@ -27,25 +27,36 @@ try {
   const secondBlockId = blockIds[1];
   await page.locator('.uaf-block').first().locator('.uaf-block-cells-count').selectOption('2');
 
-  const drag = async (source, target) => {
+  const dragPalette = async (source, target) => {
     await source.scrollIntoViewIfNeeded();
     await target.scrollIntoViewIfNeeded();
     await source.dragTo(target);
   };
+  const dragField = async (source, target) => {
+    await source.scrollIntoViewIfNeeded();
+    await target.scrollIntoViewIfNeeded();
+    const from = await source.boundingBox();
+    const to = await target.boundingBox();
+    if (!from || !to) throw new Error('Field drag source or target is not visible.');
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 16 });
+    await page.mouse.up();
+  };
 
-  await drag(
+  await dragPalette(
     page.locator('.uaf-palette-item[data-type="phone"]'),
     page.locator('.uaf-block[data-block-id="' + firstBlockId + '"] .uaf-cell-canvas[data-cell="1"]')
   );
   await page.locator('.uaf-field-card').nth(2).waitFor();
 
-  await drag(
+  await dragField(
     page.locator('.uaf-block[data-block-id="' + firstBlockId + '"] .uaf-field-handle').first(),
     page.locator('.uaf-block[data-block-id="' + secondBlockId + '"] .uaf-cell-canvas[data-cell="0"]')
   );
   await page.waitForTimeout(300);
   const dragDebug = await page.evaluate(({ firstId, secondId }) => ({
-    debug: window.UAFDragDebug || null,
+    debug: { cellSortables: typeof jQuery.fn.sortable === 'function' && jQuery('.uaf-cell-canvas').first().hasClass('ui-sortable') },
     first: document.querySelector('.uaf-block[data-block-id="' + firstId + '"]')?.querySelectorAll('.uaf-field-card').length,
     second: document.querySelector('.uaf-block[data-block-id="' + secondId + '"]')?.querySelectorAll('.uaf-field-card').length
   }), { firstId: firstBlockId, secondId: secondBlockId });
