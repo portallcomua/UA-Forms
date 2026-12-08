@@ -17,6 +17,9 @@ try {
   await page.locator('.uaf-palette-item[data-type="text"]').click();
   await page.locator('.uaf-palette-item[data-type="email"]').click();
   await page.locator('#uaf-add-block').click();
+  const blockIds = await page.locator('.uaf-block').evaluateAll(blocks => blocks.map(block => block.dataset.blockId));
+  const firstBlockId = blockIds[0];
+  const secondBlockId = blockIds[1];
   await page.locator('.uaf-block').first().locator('.uaf-block-cells-count').selectOption('2');
 
   const dragMouse = async (source, target) => {
@@ -33,19 +36,19 @@ try {
 
   await dragMouse(
     page.locator('.uaf-palette-item[data-type="phone"] > span').first(),
-    page.locator('.uaf-block[data-block-id="b_1"] .uaf-cell-canvas[data-cell="1"]')
+    page.locator('.uaf-block[data-block-id="' + firstBlockId + '"] .uaf-cell-canvas[data-cell="1"]')
   );
   await page.locator('.uaf-field-card').nth(2).waitFor();
 
   await dragMouse(
-    page.locator('.uaf-block[data-block-id="b_1"] .uaf-field-handle').first(),
-    page.locator('.uaf-block[data-block-id="b_2"] .uaf-cell-canvas[data-cell="0"]')
+    page.locator('.uaf-block[data-block-id="' + firstBlockId + '"] .uaf-field-handle').first(),
+    page.locator('.uaf-block[data-block-id="' + secondBlockId + '"] .uaf-cell-canvas[data-cell="0"]')
   );
-  await page.waitForFunction(() => {
-    const first = document.querySelector('.uaf-block[data-block-id="b_1"]');
-    const second = document.querySelector('.uaf-block[data-block-id="b_2"]');
+  await page.waitForFunction(({ firstId, secondId }) => {
+    const first = document.querySelector('.uaf-block[data-block-id="' + firstId + '"]');
+    const second = document.querySelector('.uaf-block[data-block-id="' + secondId + '"]');
     return first && second && first.querySelectorAll('.uaf-field-card').length === 2 && second.querySelectorAll('.uaf-field-card').length === 1;
-  });
+  }, { firstId: firstBlockId, secondId: secondBlockId });
 
   await page.fill('#uaf-title', 'UA Forms E2E Form');
   let navigations = 0;
