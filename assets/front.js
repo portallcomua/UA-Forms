@@ -67,7 +67,13 @@ function setupWizard(form){
  const nav=document.createElement('div');nav.className='uaf-page-nav';nav.innerHTML='<div class="uaf-progress"><span class="uaf-progress-bar"></span></div><button type="button" class="uaf-prev">'+t('Back','Назад')+'</button><span class="uaf-page-count"></span><button type="button" class="uaf-next">'+t('Next','Далі')+'</button>';grid.after(nav);
  let current=0;const prev=nav.querySelector('.uaf-prev'),next=nav.querySelector('.uaf-next'),count=nav.querySelector('.uaf-page-count'),bar=nav.querySelector('.uaf-progress-bar'),submit=form.querySelector('.uaf-submit'),captcha=form.querySelector('.uaf-captcha');
  function show(){pages.forEach((page,index)=>{page.hidden=index!==current;page.querySelectorAll('input,select,textarea,button').forEach(el=>{el.disabled=index!==current;});});prev.hidden=current===0;next.hidden=current===pages.length-1;if(submit)submit.hidden=current!==pages.length-1;if(captcha)captcha.hidden=current!==pages.length-1;count.textContent=t('Step ','Крок ')+(current+1)+t(' of ',' з ')+pages.length;bar.style.width=((current+1)/pages.length*100)+'%';}
- function valid(){if(!validateCheckboxGroups(pages[current]))return false;const controls=pages[current].querySelectorAll('input,select,textarea');for(const el of controls){if(!el.disabled&&!el.checkValidity()){el.reportValidity();return false;}}return true;}
+ function valid(){
+  if(window.tinyMCE&&typeof window.tinyMCE.triggerSave==='function')window.tinyMCE.triggerSave();
+  if(!validateCheckboxGroups(pages[current]))return false;
+  const controls=pages[current].querySelectorAll('input,select,textarea');
+  for(const el of controls){if(!el.disabled&&!el.checkValidity()){el.reportValidity();return false;}}
+  return true;
+ }
  prev.addEventListener('click',()=>{if(current>0){current--;show();}});
  next.addEventListener('click',()=>{if(valid()&&current<pages.length-1){current++;show();}});
  form.addEventListener('uaf:prepare',()=>pages.forEach(page=>page.querySelectorAll('input,select,textarea').forEach(el=>el.disabled=false)));
