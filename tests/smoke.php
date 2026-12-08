@@ -393,6 +393,8 @@ UAF_PayBox::status(true);
 $transient = (object) array('response' => array(plugin_basename(UAF_FILE) => (object) array('new_version' => '2.0.1')));
 $transient = UAF_GitHub_Updater::instance()->inject_update($transient);
 uaf_test_assert(!isset($transient->response[plugin_basename(UAF_FILE)]), 'GitHub Pro updates are withheld without an active Pay Box entitlement.');
+$manual_update_check = UAF_GitHub_Updater::instance()->check_now();
+uaf_test_assert(is_wp_error($manual_update_check) && $manual_update_check->get_error_code() === 'uaf_pro_license_required', 'Manual update checks clearly report a missing Pro entitlement.');
 
 wp_clear_scheduled_hook('uaf_prepare_digest', array((int) $post_id));
 wp_clear_scheduled_hook('uaf_send_digest_batch', array((int) $post_id, 0));
