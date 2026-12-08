@@ -17,7 +17,12 @@ final class UAF_Mailer {
         $settings = is_array($settings) ? $settings : array();
         $subscription = is_array($settings['subscription'] ?? null) ? $settings['subscription'] : array();
         $post_type = sanitize_key($subscription['post_type'] ?? 'post');
-        if (!in_array($post_type, array('post', 'product', 'hp_listing'), true)) {
+        $taxonomies = array(
+            'post' => 'category',
+            'product' => 'product_cat',
+            'hp_listing' => 'hp_listing_category',
+        );
+        if (!isset($taxonomies[$post_type])) {
             $post_type = 'post';
         }
         $subject = sanitize_text_field($settings['subject'] ?? '');
@@ -30,9 +35,10 @@ final class UAF_Mailer {
             'subject' => $subject,
             'submit_label' => sanitize_text_field($settings['submit_label'] ?? ''),
             'success_message' => $success_message,
+            'uapm_required' => !empty($settings['uapm_required']),
             'subscription' => array(
                 'post_type' => $post_type,
-                'taxonomy' => sanitize_key($subscription['taxonomy'] ?? 'category'),
+                'taxonomy' => $taxonomies[$post_type],
                 'term_ids' => array_values(array_filter(array_map('absint', (array) ($subscription['term_ids'] ?? array())))),
             ),
         );
