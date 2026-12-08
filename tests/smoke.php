@@ -105,6 +105,10 @@ uaf_test_assert(!UAF_Mailer::verify_captcha($form_id, $captcha_started, $captcha
 $legacy_captcha_payload = '3:4';
 $legacy_captcha_token = base64_encode($legacy_captcha_payload . '|' . hash_hmac('sha256', $legacy_captcha_payload, wp_salt('auth')));
 uaf_test_assert(UAF_Mailer::verify_captcha($form_id, $captcha_started, $legacy_captcha_token, '7'), 'Previously cached forms keep their short-term CAPTCHA compatibility.');
+uaf_test_assert(UAF_Mailer::phone_is_valid('+38 (050) 123-45-67', '+38 (099) 999-99-99'), 'A complete Ukrainian phone number matches the default mask.');
+uaf_test_assert(!UAF_Mailer::phone_is_valid('+38 (050) 123-45', '+38 (099) 999-99-99'), 'An incomplete phone number is rejected by server-side mask validation.');
+uaf_test_assert(UAF_Mailer::phone_is_valid('+1 (415) 555-2671', '+1 (999) 999-9999'), 'Custom phone masks validate their own required digit count.');
+
 $rendered = do_shortcode('[ua_form id="' . (int) $form_id . '"]');
 uaf_test_assert(strpos($rendered, '<form') !== false && strpos($rendered, 'uaf_fields[name]') !== false, 'The ua_form shortcode renders a working form.');
 $block_rendered = UAF_Widget::render_block(array('formId' => (int) $form_id));
