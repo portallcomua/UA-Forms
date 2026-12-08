@@ -106,7 +106,7 @@ function render(){
  renderSettings();
 }
 function initSortables(){
- $('#uaf-fields').sortable({items:'>.uaf-block',handle:'.uaf-block-handle',cancel:'.uaf-block-header input,.uaf-block-header select,.uaf-cell-canvas,.uaf-field-card',update:syncDom});
+ $('#uaf-fields').sortable({items:'>.uaf-block',handle:'.uaf-block-handle',cancel:'.uaf-block-header input,.uaf-block-header select',update:syncDom});
  $('.uaf-palette-item').attr('draggable','true');
 }
 function moveField(fieldKey,targetBlockId,targetCell,targetCard,clientY){
