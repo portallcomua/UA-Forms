@@ -122,15 +122,15 @@ final class UAF_Subscriptions {
 			return 0;
 		}
 
-		$table    = $wpdb->prefix . 'uaf_subscribers';
-		$existing = $wpdb->get_row(
+		$table               = $wpdb->prefix . 'uaf_subscribers';
+		$existing            = $wpdb->get_row(
 			$wpdb->prepare(
 				"SELECT id, status FROM {$table} WHERE email = %s AND form_id = 0 LIMIT 1",
 				$email
 			)
 		);
 		$legacy_confirmed_at = get_post_meta( $legacy->ID, '_uaf_confirmed_at', true );
-		$data                 = array(
+		$data                = array(
 			'email'             => $email,
 			'form_id'           => 0,
 			'post_type'         => 'post',

@@ -405,8 +405,8 @@ Deny from all
 		if ( ! $columns ) {
 			$columns = 1;
 		}
-		$schema = UAF_Schema::normalize( get_post_meta( $form_id, '_uaf_schema', true ), $columns );
-		$settings = self::get_form_settings( $form_id );
+		$schema       = UAF_Schema::normalize( get_post_meta( $form_id, '_uaf_schema', true ), $columns );
+		$settings     = self::get_form_settings( $form_id );
 		$dependencies = UAF_Integrations::check_dependencies(
 			array(
 				'schema'   => $schema,
