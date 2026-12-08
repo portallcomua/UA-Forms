@@ -172,6 +172,22 @@ uaf_test_assert(count($GLOBALS['uaf_test_mail']) >= 2, 'Digest emails are passed
 wp_clear_scheduled_hook('uaf_prepare_digest', array((int) $post_id));
 wp_clear_scheduled_hook('uaf_send_digest_batch', array((int) $post_id, 0));
 
+$unpublish_id = wp_insert_post(array(
+    'post_type' => 'post',
+    'post_status' => 'draft',
+    'post_title' => 'UA Forms unpublish test',
+), true);
+wp_update_post(array('ID' => $unpublish_id, 'post_status' => 'publish'));
+wp_set_object_terms($unpublish_id, array($term_a_id), 'category');
+UAF_Subscriptions::prepare_digest($unpublish_id);
+wp_update_post(array('ID' => $unpublish_id, 'post_status' => 'draft'));
+$unpublish_queue = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$queue_table} WHERE post_id = %d", $unpublish_id));
+uaf_test_assert($unpublish_queue === 0 && !get_post_meta($unpublish_id, '_uaf_notified', true), 'Unpublishing before delivery cancels the queue and allows a clean retry.');
+wp_update_post(array('ID' => $unpublish_id, 'post_status' => 'publish'));
+uaf_test_assert(wp_next_scheduled('uaf_prepare_digest', array((int) $unpublish_id)) !== false, 'Republishing a never-notified post schedules digest preparation again.');
+wp_clear_scheduled_hook('uaf_prepare_digest', array((int) $unpublish_id));
+wp_delete_post($unpublish_id, true);
+
 $subscription_form = wp_insert_post(array(
     'post_type' => 'uaf_form',
     'post_status' => 'publish',
