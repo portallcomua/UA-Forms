@@ -32,21 +32,18 @@ jobs:
         run: |
           composer install --no-interaction --prefer-dist
 
-      - name: Format PHP files
+      - name: Format and commit PHP files
         run: |
           vendor/bin/phpcbf --standard=WordPress --extensions=php ua-forms.php includes/ tests/ || true
-          vendor/bin/phpcs --standard=WordPress --extensions=php --report=summary ua-forms.php includes/ tests/
           find ua-forms.php includes tests -type f -name '*.php' -print0 | xargs -0 -n1 php -l
           git diff --check
-
-      - name: Commit formatting changes
-        run: |
-          if git diff --quiet; then
-            echo "PHP files already formatted."
-            exit 0
+          if ! git diff --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add ua-forms.php includes/ tests/
+            git commit -m "Apply WordPress Coding Standards [wpcs]"
+            git push origin main
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add ua-forms.php includes/ tests/
-          git commit -m "Apply WordPress Coding Standards [wpcs]"
-          git push origin main
+
+      - name: Enforce WordPress Coding Standards
+        run: vendor/bin/phpcs --standard=WordPress --extensions=php --report=full ua-forms.php includes/ tests/
