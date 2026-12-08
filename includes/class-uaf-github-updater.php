@@ -47,6 +47,9 @@ final class UAF_GitHub_Updater {
 
     public function check_now() {
         delete_transient('uaf_github_update_manifest');
+        if (class_exists('UAF_PayBox')) {
+            UAF_PayBox::status(true);
+        }
         $manifest = $this->manifest(true);
         delete_site_transient('update_plugins');
         if (function_exists('wp_update_plugins')) {
