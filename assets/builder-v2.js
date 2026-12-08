@@ -52,7 +52,13 @@ function fieldByKey(key){for(const b of schema.blocks){const f=b.fields.find(x=>
 function addField(type,blockId,cell){
  const block=schema.blocks.find(b=>b.id===blockId)||currentBlock();
  if(type==='pagebreak'){block.new_page=true;render();return;}
- const f={key:makeKey(),type:type,label:fieldLabels[type]||type,placeholder:'',help:'',required:false,default:'',options:[tr('Option 1','Варіант 1'),tr('Option 2','Варіант 2')],mask:'+38 (099) 999-99-99',min:0,max:100000,step:1,file_max_mb:5,allowed_extensions:['pdf','doc','docx','zip','txt','jpg','jpeg','png','webp'],multiple:false,image_id:0,image_url:'',formula:'',cell:Number.isInteger(cell)?cell:0};
+ let targetCell=Number.isInteger(cell)?cell:null;
+ if(targetCell===null){
+  const occupied=new Set(block.fields.map(field=>Number(field.cell)||0));
+  targetCell=Array.from({length:Math.max(1,Number(block.cells)||1)},(_,index)=>index).find(index=>!occupied.has(index));
+  if(!Number.isInteger(targetCell))targetCell=0;
+ }
+ const f={key:makeKey(),type:type,label:fieldLabels[type]||type,placeholder:'',help:'',required:false,default:'',options:[tr('Option 1','Варіант 1'),tr('Option 2','Варіант 2')],mask:'+38 (099) 999-99-99',min:0,max:100000,step:1,file_max_mb:5,allowed_extensions:['pdf','doc','docx','zip','txt','jpg','jpeg','png','webp'],multiple:false,image_id:0,image_url:'',formula:'',cell:targetCell};
  if(type==='heading')f.label=tr('Section heading','Заголовок секції');
  if(type==='paragraph')f.label=tr('Add explanatory text here.','Додайте пояснювальний текст.');
  if(type==='divider')f.label='';
