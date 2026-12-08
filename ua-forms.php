@@ -296,7 +296,7 @@ final class UA_Forms {
  public function check_updates(){
   if(!current_user_can('manage_options'))wp_die('Forbidden');
   check_admin_referer('uaf_check_updates');
-  if(!class_exists('UAF_GitHub_Updater'))wp_safe_redirect(admin_url('admin.php?page=uaf-settings&uaf_update_check=unavailable'));
+  if(!class_exists('UAF_GitHub_Updater')){wp_safe_redirect(admin_url('admin.php?page=uaf-settings&uaf_update_check=unavailable'));exit;}
   $manifest=UAF_GitHub_Updater::instance()->check_now();
   $status=!empty($manifest['version'])?'checked':'failed';
   wp_safe_redirect(add_query_arg('uaf_update_check',$status,admin_url('admin.php?page=uaf-settings')));exit;
