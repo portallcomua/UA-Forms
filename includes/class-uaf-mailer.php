@@ -422,25 +422,27 @@ final class UAF_Mailer {
             $subscription_status = $subscribed === 'pending' ? 'pending' : 'active';
         }
 
-        $sent = self::send($form_id, $data, $attachments, $reply_to, array(
-            'project' => $project_name,
-            'name' => $visitor_name,
-            'email' => $visitor_email,
-        ));
-        if (!$sent) {
-            wp_send_json_error(array('message' => uaf_t('Сервер не зміг надіслати листа.', 'The server could not send the email.')), 500);
-        }
-
         $submission_id = wp_insert_post(array(
             'post_type' => 'uaf_submission',
             'post_status' => 'private',
             'post_title' => 'Submission ' . current_time('mysql'),
         ), true);
-        if (!is_wp_error($submission_id) && $submission_id) {
-            update_post_meta($submission_id, '_uaf_form_id', $form_id);
-            update_post_meta($submission_id, '_uaf_form_title', get_the_title($form_id));
-            update_post_meta($submission_id, '_uaf_data', $data);
-            update_post_meta($submission_id, '_uaf_files', $files);
+        if (is_wp_error($submission_id) || !$submission_id) {
+            wp_send_json_error(array('message' => uaf_t('Не вдалося зберегти заявку.', 'Could not save the submission.')), 500);
+        }
+        update_post_meta($submission_id, '_uaf_form_id', $form_id);
+        update_post_meta($submission_id, '_uaf_form_title', get_the_title($form_id));
+        update_post_meta($submission_id, '_uaf_data', $data);
+        update_post_meta($submission_id, '_uaf_files', $files);
+
+        $sent = self::send($form_id, $data, $attachments, $reply_to, array(
+            'project' => $project_name,
+            'name' => $visitor_name,
+            'email' => $visitor_email,
+        ));
+        update_post_meta($submission_id, '_uaf_mail_status', $sent ? 'sent' : 'failed');
+        if (!$sent) {
+            wp_send_json_error(array('message' => uaf_t('Заявку збережено, але сервер не зміг надіслати листа.', 'The submission was saved, but the server could not send the email.')), 500);
         }
 
         $settings = self::get_form_settings($form_id);
