@@ -56,15 +56,17 @@ final class UAF_Schema {
             $field['cell'] = 0;
             $fields[] = self::normalize_field($field, 1, $seen_keys);
         }
-        $blocks[] = array(
-            'id' => 'b_' . $block_index,
-            'title' => '',
-            'cells' => 1,
-            'ratio' => '',
-            'legacy_layout' => true,
-            'new_page' => false,
-            'fields' => $fields,
-        );
+        if ($fields || !$blocks) {
+            $blocks[] = array(
+                'id' => 'b_' . $block_index,
+                'title' => '',
+                'cells' => 1,
+                'ratio' => '',
+                'legacy_layout' => true,
+                'new_page' => false,
+                'fields' => $fields,
+            );
+        }
 
         return array('version' => self::VERSION, 'blocks' => $blocks);
     }
