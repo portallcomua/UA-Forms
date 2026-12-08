@@ -225,7 +225,7 @@ final class UA_Forms {
   if($query->have_posts()){
    foreach($query->posts as $item){
     $data=get_post_meta($item->ID,'_uaf_data',true);$data=is_array($data)?$data:array();$name='';$email='';
-    foreach($data as $label=>$value){if(stripos($label,'name')!==false||mb_stripos($label,'ім')!==false)$name=is_scalar($value)?(string)$value:'';if(stripos($label,'email')!==false||stripos($label,'e-mail')!==false)$email=is_scalar($value)?(string)$value:'';}
+    foreach($data as $label=>$value){if(stripos($label,'name')!==false||strpos($label,'Ім')!==false||strpos($label,'ім')!==false)$name=is_scalar($value)?(string)$value:'';if(stripos($label,'email')!==false||stripos($label,'e-mail')!==false)$email=is_scalar($value)?(string)$value:'';}
     $detail=admin_url('admin.php?page=uaf-submissions&view='.$item->ID);
     echo '<tr><th class="check-column"><input class="uaf-submission-check" type="checkbox" name="submission_ids[]" value="'.(int)$item->ID.'"></th><td>'.esc_html(get_the_date('Y-m-d H:i',$item)).'</td><td>'.esc_html(get_post_meta($item->ID,'_uaf_form_title',true)).'</td><td>'.esc_html(trim($name.' '.$email)).'</td><td><a href="'.esc_url($detail).'">'.esc_html($this->message('View','Переглянути')).'</a></td></tr>';
    }
@@ -278,7 +278,7 @@ final class UA_Forms {
   <?php if(is_wp_error($projects)): ?><div class="notice notice-warning inline"><p><?php echo esc_html($projects->get_error_message()); ?></p></div><?php else: ?><p><?php echo esc_html(sprintf($this->message('%d active projects loaded.','Завантажено активних проєктів: %d.'),count($projects))); ?></p><?php endif; ?>
   <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('uaf_refresh_projects'); ?><input type="hidden" name="action" value="uaf_refresh_projects"><button class="button"><?php echo esc_html($this->message('Refresh project list','Оновити список проєктів')); ?></button></form>
   </div><?php
-  echo $this->translate_output(ob_get_clean());
+  echo ob_get_clean();
  }
  public function save_settings(){
   if(!current_user_can('manage_options'))wp_die('Forbidden');
