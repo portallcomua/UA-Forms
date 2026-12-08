@@ -50,8 +50,9 @@ final class UA_Forms {
   add_action('admin_post_uaf_delete_template',array('UAF_Builder','delete_template'));
   add_action('admin_post_uaf_bulk_delete_submissions',[$this,'bulk_delete_submissions']);
   add_action('admin_post_uaf_export_submissions',[$this,'export_submissions']);
+  add_action('admin_post_uaf_download_file',array('UAF_Mailer','download_submission_file'));
   add_action('wp_ajax_uaf_subscription_terms',array('UAF_Builder','subscription_terms'));
-  add_action('wp_ajax_uaf_submit',[$this,'submit']); add_action('wp_ajax_nopriv_uaf_submit',[$this,'submit']);
+  add_action('wp_ajax_uaf_submit',array('UAF_Mailer','handle_submission')); add_action('wp_ajax_nopriv_uaf_submit',array('UAF_Mailer','handle_submission'));
   add_action('admin_post_uaf_settings',[$this,'save_settings']);
   add_action('admin_post_uaf_refresh_projects',[$this,'refresh_projects']);
   add_action('admin_post_uaf_refresh_price',[$this,'refresh_price']);
@@ -195,7 +196,12 @@ final class UA_Forms {
    echo '<p><strong>'.esc_html($this->message('Form','Форма')).':</strong> '.esc_html(get_post_meta($view_id,'_uaf_form_title',true)).' · '.esc_html(get_the_date('Y-m-d H:i',$view_id)).'</p>';
    echo '<table class="widefat striped"><thead><tr><th>'.esc_html($this->message('Field','Поле')).'</th><th>'.esc_html($this->message('Value','Значення')).'</th></tr></thead><tbody>';
    foreach($data as $label=>$value)echo '<tr><th>'.esc_html($label).'</th><td>'.nl2br(esc_html(is_array($value)?implode(', ',$value):(string)$value)).'</td></tr>';
-   foreach($files as $index=>$file)echo '<tr><th>'.esc_html($this->message('File','Файл')).'</th><td><a href="'.esc_url($file).'" target="_blank" rel="noopener">'.esc_html(basename((string)$file)).'</a></td></tr>';
+   foreach($files as $index=>$file){
+    if(is_array($file)){
+     $download=wp_nonce_url(add_query_arg(array('action'=>'uaf_download_file','submission_id'=>$view_id,'file_index'=>$index),admin_url('admin-post.php')),'uaf_download_file_'.$view_id.'_'.$index);
+     echo '<tr><th>'.esc_html($this->message('File','Файл')).'</th><td><a href="'.esc_url($download).'">'.esc_html($file['name']??$this->message('Download file','Завантажити файл')).'</a></td></tr>';
+    }elseif(is_string($file))echo '<tr><th>'.esc_html($this->message('File','Файл')).'</th><td><a href="'.esc_url($file).'" target="_blank" rel="noopener">'.esc_html(basename($file)).'</a></td></tr>';
+   }
    echo '</tbody></table></div>';return;
   }
   $page=max(1,absint($_GET['paged']??1));$form_filter=absint($_GET['form_id']??0);$search=sanitize_text_field(wp_unslash($_GET['s']??''));
