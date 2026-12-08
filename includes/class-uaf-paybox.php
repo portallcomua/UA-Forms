@@ -22,7 +22,7 @@ final class UAF_PayBox {
             return;
         }
         try {
-            \\UAPM\\PayBox\\upb_register_service(self::SERVICE, 'UA Forms', array(
+            \UAPM\PayBox\upb_register_service(self::SERVICE, 'UA Forms', array(
                 'description' => 'UA Forms Pro — premium distribution and updates.',
                 'enabled' => 1,
             ));
