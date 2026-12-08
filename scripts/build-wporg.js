@@ -12,10 +12,197 @@ const write = (file, value) => {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, value);
 };
-const replaceRequired = (source, pattern, replacement, label) => {
-  if (!pattern.test(source)) fail('could not locate ' + label);
-  return source.replace(pattern, replacement);
-};
+
+/**
+ * Remove a PHP braced block while respecting quoted strings and comments.
+ *
+ * @param {string} source PHP source.
+ * @param {RegExp} condition Pattern that identifies the opening if statement.
+ * @param {string} label Description used in build errors.
+ * @returns {string} Updated source.
+ */
+function removeIfBlock(source, condition, label) {
+  const match = source.match(condition);
+  if (!match) {
+    fail('could not locate ' + label);
+  }
+
+  const openingBrace = source.indexOf('{', match.index);
+  if (openingBrace < 0) {
+    fail('could not locate opening brace for ' + label);
+  }
+
+  let depth = 0;
+  let quote = '';
+  let lineComment = false;
+  let blockComment = false;
+
+  for (let index = openingBrace; index < source.length; index++) {
+    const current = source[index];
+    const next = source[index + 1];
+
+    if (lineComment) {
+      if (current === '\n') {
+        lineComment = false;
+      }
+      continue;
+    }
+    if (blockComment) {
+      if (current === '*' && next === '/') {
+        blockComment = false;
+        index++;
+      }
+      continue;
+    }
+    if (quote) {
+      if (current === '\\\\') {
+        index++;
+      } else if (current === quote) {
+        quote = '';
+      }
+      continue;
+    }
+
+    if (current === '/' && next === '/') {
+      lineComment = true;
+      index++;
+      continue;
+    }
+    if (current === '/' && next === '*') {
+      blockComment = true;
+      index++;
+      continue;
+    }
+    if (current === '#' ) {
+      lineComment = true;
+      continue;
+    }
+    if (current === "'" || current === '"') {
+      quote = current;
+      continue;
+    }
+    if (current === '{') {
+      depth++;
+    } else if (current === '}') {
+      depth--;
+      if (depth === 0) {
+        return source.slice(0, match.index) + source.slice(index + 1);
+      }
+    }
+  }
+
+  fail('could not find closing brace for ' + label);
+}
+
+/**
+ * Remove a method and its immediately preceding docblock, if present.
+ *
+ * @param {string} source PHP source.
+ * @param {string} method Method name.
+ * @returns {string} Updated source.
+ */
+function removeMethod(source, method) {
+  const pattern = new RegExp('^[\\t ]*(?:public|protected|private)\\s+function\\s+' + method + '\\s*\\([^)]*\\)\\s*\\{', 'm');
+  const match = source.match(pattern);
+  if (!match) {
+    fail('could not locate method ' + method);
+  }
+
+  const openingBrace = source.indexOf('{', match.index);
+  let depth = 0;
+  let quote = '';
+  let lineComment = false;
+  let blockComment = false;
+  let end = -1;
+
+  for (let index = openingBrace; index < source.length; index++) {
+    const current = source[index];
+    const next = source[index + 1];
+
+    if (lineComment) {
+      if (current === '\n') lineComment = false;
+      continue;
+    }
+    if (blockComment) {
+      if (current === '*' && next === '/') {
+        blockComment = false;
+        index++;
+      }
+      continue;
+    }
+    if (quote) {
+      if (current === '\\\\') index++;
+      else if (current === quote) quote = '';
+      continue;
+    }
+    if (current === '/' && next === '/') {
+      lineComment = true;
+      index++;
+      continue;
+    }
+    if (current === '/' && next === '*') {
+      blockComment = true;
+      index++;
+      continue;
+    }
+    if (current === '#') {
+      lineComment = true;
+      continue;
+    }
+    if (current === "'" || current === '"') {
+      quote = current;
+      continue;
+    }
+    if (current === '{') depth++;
+    if (current === '}') {
+      depth--;
+      if (depth === 0) {
+        end = index + 1;
+        break;
+      }
+    }
+  }
+
+  if (end < 0) {
+    fail('could not find end of method ' + method);
+  }
+
+  let start = match.index;
+  const prefix = source.slice(0, start);
+  const docStart = prefix.lastIndexOf('/**');
+  if (docStart >= 0 && /^\\s*$/.test(prefix.slice(docStart + 3))) {
+    start = docStart;
+  }
+
+  return source.slice(0, start) + source.slice(end);
+}
+
+/**
+ * Remove a PHP alternative-syntax if block, including nested if/endif blocks.
+ *
+ * @param {string} source PHP source.
+ * @param {RegExp} condition Pattern identifying the opening if statement.
+ * @param {number} endifCount Number of matching endif statements.
+ * @param {string} label Description used in build errors.
+ * @returns {string} Updated source.
+ */
+function removeAlternativeIf(source, condition, endifCount, label) {
+  const match = source.match(condition);
+  if (!match) {
+    fail('could not locate ' + label);
+  }
+
+  let cursor = match.index;
+  for (let count = 0; count < endifCount; count++) {
+    cursor = source.indexOf('endif;', cursor);
+    if (cursor < 0) {
+      fail('could not locate closing endif for ' + label);
+    }
+    cursor += 'endif;'.length;
+  }
+
+  return source.slice(0, match.index) + source.slice(cursor);
+}
 
 fs.rmSync(output, { recursive: true, force: true });
 fs.mkdirSync(output, { recursive: true });
@@ -27,52 +214,62 @@ let builderPhp = read(path.join(root, 'includes', 'class-uaf-builder.php'));
 let rendererPhp = read(path.join(root, 'includes', 'class-uaf-renderer.php'));
 let mailerPhp = read(path.join(root, 'includes', 'class-uaf-mailer.php'));
 
-// Free keeps every form feature but does not load the Pro payment bridge or updater.
-php = php.replace(
-  /if \(file_exists\(UAF_PATH \. 'includes\/class-uaf-paybox\.php'\)\) \{\s*require_once UAF_PATH \. 'includes\/class-uaf-paybox\.php';\s*\}\s*/g,
-  ''
+// Free retains form functionality but never loads Pro payments or the private updater.
+php = removeIfBlock(
+  php,
+  /if\s*\(\s*file_exists\s*\(\s*UAF_PATH\s*\.\s*['"]includes\/class-uaf-paybox\.php['"]\s*\)\s*\)\s*\{/,
+  'Pay Box loader'
 );
-php = php.replace(
-  /    if \(class_exists\('UAF_PayBox'\)\) \{\s*UAF_PayBox::boot\(\);\s*\}\s*/g,
-  ''
+php = removeIfBlock(
+  php,
+  /if\s*\(\s*class_exists\s*\(\s*['"]UAF_PayBox['"]\s*\)\s*\)\s*\{/,
+  'Pay Box boot hook'
 );
 
-adminPhp = adminPhp.split(String.fromCharCode(10)).filter(line =>
-  !line.includes("add_action('admin_post_uaf_check_updates',[$this,'check_updates']);") &&
-  !line.includes("if(file_exists(UAF_PATH.'includes/class-uaf-github-updater.php'))") &&
-  !line.includes("if (class_exists('UAF_PayBox')) : UAF_PayBox::render_settings(); endif;")
-).join(String.fromCharCode(10));
-
-const checkStart = adminPhp.indexOf(' public function check_updates(){');
-const checkEnd = adminPhp.indexOf(' public function refresh_projects(){', checkStart);
-if (checkStart < 0 || checkEnd < 0) fail('could not remove the private GitHub update-check handler');
-adminPhp = adminPhp.slice(0, checkStart) + adminPhp.slice(checkEnd);
-
-adminPhp = adminPhp.split(String.fromCharCode(10)).filter(line =>
-  !line.includes("if(class_exists('UAF_GitHub_Updater')):")
-).join(String.fromCharCode(10));
-
-// The Free build omits the Pro calculator palette and keeps server-side access closed.
 adminPhp = adminPhp.replace(
-  /  if \(class_exists\('UAF_PayBox'\) && UAF_PayBox::is_premium\(\)\) \{\s*\$palette_fields\['calculator'\] = [^;]+;\s*\}\s*/,
+  /^\s*add_action\s*\(\s*['"]admin_post_uaf_check_updates['"]\s*,\s*array\s*\(\s*\$this\s*,\s*['"]check_updates['"]\s*\)\s*\)\s*;\s*$/gm,
+  ''
+);
+adminPhp = removeIfBlock(
+  adminPhp,
+  /if\s*\(\s*file_exists\s*\(\s*UAF_PATH\s*\.\s*['"]includes\/class-uaf-github-updater\.php['"]\s*\)\s*\)\s*\{/,
+  'private GitHub updater loader'
+);
+adminPhp = removeMethod(adminPhp, 'check_updates');
+adminPhp = removeAlternativeIf(
+  adminPhp,
+  /if\s*\(\s*class_exists\s*\(\s*['"]UAF_GitHub_Updater['"]\s*\)\s*\)\s*:/,
+  2,
+  'private GitHub update-check interface'
+);
+adminPhp = removeAlternativeIf(
+  adminPhp,
+  /if\s*\(\s*class_exists\s*\(\s*['"]UAF_PayBox['"]\s*\)\s*\)\s*:/,
+  1,
+  'Pro payment settings interface'
+);
+
+// Calculator remains a Pro-only field; multi-page forms and all other fields stay Free.
+adminPhp = adminPhp.replace(
+  /if\s*\(\s*class_exists\s*\(\s*['"]UAF_PayBox['"]\s*\)\s*&&\s*UAF_PayBox::is_premium\s*\(\s*\)\s*\)\s*\{\s*\$palette_fields\['calculator'\]\s*=\s*[^;]+;\s*\}/,
   ''
 );
 builderPhp = builderPhp.replace(
-  /return class_exists\('UAF_PayBox'\) && UAF_PayBox::is_premium\(\);/,
+  /return\s+class_exists\s*\(\s*['"]UAF_PayBox['"]\s*\)\s*&&\s*UAF_PayBox::is_premium\s*\(\s*\)\s*;/,
   'return false;'
 );
 rendererPhp = rendererPhp.replace(
-  /\(!class_exists\('UAF_PayBox'\) \|\| !UAF_PayBox::is_premium\(\)\)/g,
+  /\(\s*!\s*class_exists\s*\(\s*['"]UAF_PayBox['"]\s*\)\s*\|\|\s*!\s*UAF_PayBox::is_premium\s*\(\s*\)\s*\)/g,
   'true'
 );
 mailerPhp = mailerPhp.replace(
-  /\(!class_exists\('UAF_PayBox'\) \|\| !UAF_PayBox::is_premium\(\)\)/g,
+  /\(\s*!\s*class_exists\s*\(\s*['"]UAF_PayBox['"]\s*\)\s*\|\|\s*!\s*UAF_PayBox::is_premium\s*\(\s*\)\s*\)/g,
   'true'
 );
+
 if (/UAF_PayBox|UAF_GitHub_Updater|upb_|allowed_install|uaf_free_site/.test(adminPhp + builderPhp + rendererPhp + mailerPhp)) {
   fail('Pro-only payment or updater code remained in Free admin/builder PHP');
 }
-
 if (
   /upb_|UAF_PayBox|UAF_GitHub_Updater|class-uaf-github-updater|uaf_pro_user_id|allowed_install|uaf_free_site/.test(php + adminPhp + builderPhp + rendererPhp + mailerPhp) ||
   (php + adminPhp).includes('UAPM\\\\PayBox')
@@ -94,7 +291,7 @@ if (fs.existsSync(path.join(root, 'languages'))) {
 if (fs.existsSync(path.join(root, 'includes'))) {
   fs.cpSync(path.join(root, 'includes'), path.join(output, 'includes'), { recursive: true });
 }
-// Copy the sanitized admin module after the directory copy so the original Pro file cannot overwrite it.
+// Copy sanitized PHP modules after the directory copy so Pro source cannot overwrite them.
 write(path.join(output, 'includes', 'class-uaf-admin.php'), adminPhp);
 write(path.join(output, 'includes', 'class-uaf-builder.php'), builderPhp);
 write(path.join(output, 'includes', 'class-uaf-renderer.php'), rendererPhp);
