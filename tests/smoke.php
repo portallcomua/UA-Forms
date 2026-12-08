@@ -13,6 +13,7 @@ function uaf_test_assert($condition, $message) {
         fwrite(STDERR, "FAIL: " . $message . "\n");
         exit(1);
     }
+    fwrite(STDOUT, "PASS: " . $message . "\n");
 }
 
 global $wpdb;
