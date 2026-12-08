@@ -19,13 +19,18 @@ try {
   if (paletteTypes[paletteTypes.length - 1] !== 'subscription') throw new Error('The subscription field is not last in the palette.');
   await page.locator('.uaf-palette-item[data-type="heading"] .uaf-palette-help').waitFor();
   await page.locator('.uaf-palette-item[data-type="divider"] .uaf-palette-help').waitFor();
+  await page.locator('.uaf-block').first().locator('.uaf-block-cells-count').selectOption('2');
   await page.locator('.uaf-palette-item[data-type="text"]').click();
   await page.locator('.uaf-palette-item[data-type="email"]').click();
+  const firstCellCount = await page.locator('.uaf-block').first().locator('.uaf-cell-canvas[data-cell="0"] .uaf-field-card').count();
+  const secondCellCount = await page.locator('.uaf-block').first().locator('.uaf-cell-canvas[data-cell="1"] .uaf-field-card').count();
+  if (firstCellCount !== 1 || secondCellCount !== 1) {
+    throw new Error('Clicked fields were not placed in the first free cells.');
+  }
   await page.locator('#uaf-add-block').click();
   const blockIds = await page.locator('.uaf-block').evaluateAll(blocks => blocks.map(block => block.dataset.blockId));
   const firstBlockId = blockIds[0];
   const secondBlockId = blockIds[1];
-  await page.locator('.uaf-block').first().locator('.uaf-block-cells-count').selectOption('2');
 
   const dragPalette = async (source, target) => {
     await source.scrollIntoViewIfNeeded();
