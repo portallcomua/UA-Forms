@@ -26,10 +26,10 @@ final class UAF_PayBox {
         }
         try {
             $service_id = function_exists('UAPM\\PayBox\\upb_service_id')
-                ? (int) \\UAPM\\PayBox\\upb_service_id(self::SERVICE)
+                ? (int) \UAPM\PayBox\\upb_service_id(self::SERVICE)
                 : 0;
             if (!$service_id) {
-                $service_id = (int) \\UAPM\\PayBox\\upb_register_service(self::SERVICE, 'UA Forms', array(
+                $service_id = (int) \UAPM\PayBox\\upb_register_service(self::SERVICE, 'UA Forms', array(
                     'description' => 'UA Forms Pro — premium distribution and updates.',
                     'enabled' => 1,
                 ));
