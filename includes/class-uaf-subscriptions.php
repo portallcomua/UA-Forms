@@ -27,6 +27,7 @@ final class UAF_Subscriptions {
         if (get_option('uaf_subscribers_db_version') !== self::DB_VERSION) {
             self::install();
         }
+        self::migrate_legacy_subscribers();
     }
 
     /**
@@ -58,6 +59,55 @@ final class UAF_Subscriptions {
         ) {$charset};";
         dbDelta($sql);
         update_option('uaf_subscribers_db_version', self::DB_VERSION, false);
+    }
+
+    /**
+     * Import previously confirmed subscribers from the old private CPT.
+     */
+    private static function migrate_legacy_subscribers() {
+        if (get_option('uaf_subscribers_legacy_migrated')) {
+            return;
+        }
+        global $wpdb;
+        $table = $wpdb->prefix . 'uaf_subscribers';
+        $legacy = get_posts(array(
+            'post_type' => 'uaf_subscriber',
+            'post_status' => 'private',
+            'numberposts' => -1,
+        ));
+        foreach ($legacy as $old) {
+            $email = sanitize_email(get_post_meta($old->ID, '_uaf_sub_email', true));
+            $status = get_post_meta($old->ID, '_uaf_sub_status', true);
+            if (!is_email($email) || $status !== 'active') {
+                continue;
+            }
+            $existing = $wpdb->get_var($wpdb->prepare(
+                "SELECT id FROM {$table} WHERE email = %s AND form_id = 0 LIMIT 1",
+                $email
+            ));
+            if ($existing) {
+                continue;
+            }
+            $wpdb->insert($table, array(
+                'email' => $email,
+                'form_id' => 0,
+                'post_type' => 'post',
+                'taxonomy' => 'category',
+                'term_ids' => '[]',
+                'status' => 'active',
+                'confirm_hash' => '',
+                'unsubscribe_hash' => '',
+                'last_sent_post_id' => absint(get_post_meta($old->ID, '_uaf_last_sent_post', true)),
+                'return_url' => home_url('/'),
+                'created_at' => $old->post_date ?: current_time('mysql'),
+                'confirmed_at' => get_post_meta($old->ID, '_uaf_confirmed_at', true) ?: current_time('mysql'),
+            ));
+            if ($wpdb->insert_id) {
+                $token = hash_hmac('sha256', 'uaf_unsubscribe_' . (int) $wpdb->insert_id, wp_salt('auth'));
+                $wpdb->update($table, array('unsubscribe_hash' => hash('sha256', $token)), array('id' => (int) $wpdb->insert_id));
+            }
+        }
+        update_option('uaf_subscribers_legacy_migrated', 1, false);
     }
 
     /**
@@ -147,6 +197,31 @@ final class UAF_Subscriptions {
         global $wpdb;
         $confirm = sanitize_text_field(wp_unslash($_GET['uaf_confirm'] ?? ''));
         $unsubscribe = sanitize_text_field(wp_unslash($_GET['uaf_unsubscribe'] ?? ''));
+        $legacy_id = absint(wp_unslash($_GET['uaf_subscriber'] ?? 0));
+        if ($legacy_id) {
+            $legacy = get_post($legacy_id);
+            if ($legacy && $legacy->post_type === 'uaf_subscriber') {
+                $legacy_status = 'invalid';
+                if ($confirm) {
+                    $expected = (string) get_post_meta($legacy_id, '_uaf_confirm_hash', true);
+                    if ($expected && hash_equals($expected, hash('sha256', $confirm))) {
+                        update_post_meta($legacy_id, '_uaf_sub_status', 'active');
+                        delete_post_meta($legacy_id, '_uaf_confirm_hash');
+                        update_post_meta($legacy_id, '_uaf_confirmed_at', current_time('mysql'));
+                        $legacy_status = 'confirmed';
+                    }
+                } elseif ($unsubscribe) {
+                    $expected = hash_hmac('sha256', 'uaf_unsubscribe_' . $legacy_id, wp_salt('auth'));
+                    if (hash_equals($expected, $unsubscribe)) {
+                        update_post_meta($legacy_id, '_uaf_sub_status', 'unsubscribed');
+                        $legacy_status = 'unsubscribed';
+                    }
+                }
+                $legacy_return = wp_validate_redirect((string) get_post_meta($legacy_id, '_uaf_return_url', true), home_url('/'));
+                wp_safe_redirect(add_query_arg('uaf_subscription', $legacy_status, remove_query_arg(array('uaf_confirm','uaf_unsubscribe','uaf_subscriber','uaf_subscription'), $legacy_return)));
+                exit;
+            }
+        }
         if (!$confirm && !$unsubscribe) {
             return;
         }
