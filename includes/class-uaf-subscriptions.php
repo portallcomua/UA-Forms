@@ -161,14 +161,26 @@ final class UAF_Subscriptions {
             $email,
             $form_id
         ));
+        $term_ids = array_values(array_filter(array_map('absint', (array) $subscription['term_ids'])));
         if ($existing && $existing->status === 'active') {
+            $updated = $wpdb->update(
+                $table,
+                array(
+                    'post_type' => $post_type,
+                    'taxonomy' => $taxonomy,
+                    'term_ids' => wp_json_encode($term_ids),
+                ),
+                array('id' => (int) $existing->id)
+            );
+            if ($updated === false) {
+                return new WP_Error('uaf_subscriber_update', uaf_t('Не вдалося оновити налаштування підписки.', 'Could not update subscription preferences.'));
+            }
             return true;
         }
 
         $confirm_token = wp_generate_password(48, false, false);
         $confirm_hash = hash('sha256', $confirm_token);
         $unsubscribe_hash = '';
-        $term_ids = array_values(array_filter(array_map('absint', (array) $subscription['term_ids'])));
         $return_url = wp_validate_redirect(wp_get_referer() ?: home_url('/'), home_url('/'));
         $now = current_time('mysql');
 
