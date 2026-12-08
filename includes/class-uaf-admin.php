@@ -27,6 +27,7 @@ final class UA_Forms {
   add_action('wp_ajax_uaf_submit',array('UAF_Mailer','handle_submission')); add_action('wp_ajax_nopriv_uaf_submit',array('UAF_Mailer','handle_submission'));
   add_action('admin_post_uaf_settings',[$this,'save_settings']);
   add_action('admin_post_uaf_refresh_projects',[$this,'refresh_projects']);
+  add_action('wp_ajax_uaf_refresh_projects',[$this,'ajax_refresh_projects']);
   add_action('admin_post_uaf_check_updates',[$this,'check_updates']);
   add_filter('plugin_action_links_'.plugin_basename(UAF_FILE),[$this,'action_links']);
   if(file_exists(UAF_PATH.'includes/class-uaf-github-updater.php')){require_once UAF_PATH.'includes/class-uaf-github-updater.php';if(class_exists('UAF_GitHub_Updater'))UAF_GitHub_Updater::instance();}
@@ -355,6 +356,16 @@ final class UA_Forms {
    $status = !empty($manifest['version']) ? 'checked' : 'failed';
   }
   wp_safe_redirect(add_query_arg('uaf_update_check', $status, admin_url('admin.php?page=uaf-settings')));exit;
+ }
+ public function ajax_refresh_projects(){
+  if(!current_user_can('manage_options'))wp_send_json_error(array('message'=>uaf_t('Недостатньо прав.','You do not have permission to perform this action.')),403);
+  check_ajax_referer('uaf_admin','nonce');
+  $projects=UAF_Integrations::refresh_projects();
+  if(is_wp_error($projects))wp_send_json_error(array('message'=>$projects->get_error_message()),400);
+  wp_send_json_success(array(
+   'count'=>count($projects),
+   'message'=>sprintf(uaf_t('Список проєктів оновлено. Активних проєктів: %d.','Project list refreshed. Active projects: %d.'),count($projects)),
+  ));
  }
  public function refresh_projects(){
   if(!current_user_can('manage_options'))wp_die(esc_html(uaf_t('Недостатньо прав.', 'You do not have permission to perform this action.')), '', array('response' => 403));
