@@ -36,9 +36,9 @@ php = php.replace(
 );
 php = replaceRequired(
   php,
-  / public function register_paybox_service\(\)\{[\s\S]*? private function is_pro\(\)\{[\s\S]*?\n \}\n(?= public function builder\(\))/,
+  / public function register_paybox_service\(\)\{[\s\S]*?(?= public function builder\(\))/,
   '',
-  'Pay Box registration and Pro entitlement methods'
+  'Pay Box service registration methods'
 );
 php = php.replace("'isPro'=>$this->is_pro()", "'isPro'=>false");
 php = replaceRequired(
