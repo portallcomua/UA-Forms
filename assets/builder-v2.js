@@ -123,26 +123,35 @@ function renderProperties(){
  if(f.type==='image_display')h+='<button type="button" class="button" id="uaf-image-select">'+tr('Choose image from Media Library','Вибрати зображення з медіатеки')+'</button><input id="uaf-prop-image-url" readonly value="'+esc(f.image_url||'')+'">';
  if(f.type==='calculator')h+='<label>'+tr('Formula','Формула')+'<input id="uaf-prop-formula" value="'+esc(f.formula||'')+'"></label>';
  $p.html(h);
- $p.find('input,textarea,select').on('input change',function(){
-  const id=this.id;
-  if(id==='uaf-prop-label')f.label=this.value;
-  if(id==='uaf-prop-key'){const key=this.value.toLowerCase().replace(/[^a-z0-9_]/g,'_');if(key&&key!==f.key&&!fieldByKey(key)){const old=f.key;f.key=key;selectedField=key;}}
-  if(id==='uaf-prop-placeholder')f.placeholder=this.value;
-  if(id==='uaf-prop-help')f.help=this.value;
-  if(id==='uaf-prop-required')f.required=this.checked;
-  if(id==='uaf-prop-cell')f.cell=Number(this.value);
-  if(id==='uaf-prop-default')f.default=this.value;
-  if(id==='uaf-prop-mask')f.mask=this.value;
-  if(id==='uaf-prop-options')f.options=this.value.split('\n').map(x=>x.trim()).filter(Boolean);
-  if(id==='uaf-prop-multiple')f.multiple=this.checked;
-  if(id==='uaf-prop-min')f.min=this.value;
-  if(id==='uaf-prop-max')f.max=this.value;
-  if(id==='uaf-prop-step')f.step=this.value;
-  if(id==='uaf-prop-file-size')f.file_max_mb=Math.max(1,Math.min(20,Number(this.value)||5));
-  if(id==='uaf-prop-formula')f.formula=this.value;
-  if(id==='uaf-prop-image-url')f.image_url=this.value;
-  render();
- });
+ function updateProperty(el){
+  const id=el.id;
+  if(id==='uaf-prop-label')f.label=el.value;
+  if(id==='uaf-prop-placeholder')f.placeholder=el.value;
+  if(id==='uaf-prop-help')f.help=el.value;
+  if(id==='uaf-prop-required')f.required=el.checked;
+  if(id==='uaf-prop-cell')f.cell=Number(el.value);
+  if(id==='uaf-prop-default')f.default=el.value;
+  if(id==='uaf-prop-mask')f.mask=el.value;
+  if(id==='uaf-prop-options')f.options=el.value.split('\\n').map(x=>x.trim()).filter(Boolean);
+  if(id==='uaf-prop-multiple')f.multiple=el.checked;
+  if(id==='uaf-prop-min')f.min=el.value;
+  if(id==='uaf-prop-max')f.max=el.value;
+  if(id==='uaf-prop-step')f.step=el.value;
+  if(id==='uaf-prop-file-size')f.file_max_mb=Math.max(1,Math.min(20,Number(el.value)||5));
+  if(id==='uaf-prop-formula')f.formula=el.value;
+  if(id==='uaf-prop-image-url')f.image_url=el.value;
+}
+$p.find('input:not([type=checkbox]):not([id=uaf-prop-key]),textarea').on('input',function(){
+  updateProperty(this);
+  if(this.id==='uaf-prop-label')$('.uaf-field-card[data-field-key="'+f.key+'"] .uaf-field-name').text(f.label);
+});
+$p.find('input[type=checkbox],select').on('change',function(){updateProperty(this);render();});
+$p.find('textarea').on('change',function(){updateProperty(this);});
+$p.find('#uaf-prop-key').on('change',function(){
+  const key=this.value.toLowerCase().replace(/[^a-z0-9_]/g,'_');
+  if(key&&key!==f.key&&!fieldByKey(key)){f.key=key;selectedField=key;render();}
+  else this.value=f.key;
+});
 }
 function renderSettings(){
  const $box=$('#uaf-form-settings');if(!$box.length)return;
