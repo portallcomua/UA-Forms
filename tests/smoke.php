@@ -1,0 +1,277 @@
+<?php
+/**
+ * WordPress integration smoke tests for UA Forms.
+ * Run with: wp eval-file wp-content/plugins/ua-forms/tests/smoke.php
+ */
+if (!defined('ABSPATH') || !class_exists('UAF_Schema')) {
+    fwrite(STDERR, "UA Forms is not loaded.\n");
+    exit(1);
+}
+
+function uaf_test_assert($condition, $message) {
+    if (!$condition) {
+        fwrite(STDERR, "FAIL: " . $message . "\n");
+        exit(1);
+    }
+}
+
+global $wpdb;
+
+UAF_Subscriptions::install();
+uaf_test_assert(class_exists('UA_Forms_Widget'), 'Classic widget class is registered.');
+uaf_test_assert(class_exists('UAF_Widget'), 'Widget and block integration class is loaded.');
+uaf_test_assert(WP_Block_Type_Registry::get_instance()->is_registered('ua-forms/form'), 'Gutenberg block is registered.');
+
+$builtins = UAF_Templates::builtins();
+uaf_test_assert(count($builtins) === 7, 'Exactly seven built-in templates are available.');
+uaf_test_assert(isset($builtins['support'], $builtins['multi-step'], $builtins['subscribe-post'], $builtins['subscribe-product'], $builtins['subscribe-hivepress'], $builtins['contact'], $builtins['callback']), 'All required built-in template types exist.');
+
+$v2 = UAF_Schema::normalize(array(
+    'version' => 2,
+    'blocks' => array(
+        array(
+            'id' => 'b_test',
+            'cells' => 2,
+            'fields' => array(
+                array('key' => 'first', 'type' => 'text', 'cell' => 0),
+                array('key' => 'break', 'type' => 'pagebreak', 'cell' => 0),
+                array('key' => 'second', 'type' => 'email', 'cell' => 1),
+            ),
+        ),
+    ),
+));
+uaf_test_assert(count($v2['blocks']) === 1 && !empty($v2['blocks'][0]['new_page']), 'A pagebreak field becomes a block page boundary.');
+uaf_test_assert(count($v2['blocks'][0]['fields']) === 2, 'Pagebreak markers are not stored as visitor fields.');
+
+$legacy = UAF_Schema::normalize(array(
+    array('key' => 'old_name', 'type' => 'text', 'label' => 'Name'),
+    array('key' => 'old_break', 'type' => 'pagebreak', 'label' => ''),
+    array('key' => 'old_email', 'type' => 'email', 'label' => 'Email'),
+));
+uaf_test_assert(count($legacy['blocks']) === 2, 'Legacy flat schemas migrate to separate blocks.');
+uaf_test_assert(!empty($legacy['blocks'][0]['new_page']), 'Legacy pagebreaks preserve their step boundary.');
+uaf_test_assert(count($legacy['blocks'][1]['fields']) === 1, 'Legacy pagebreaks do not create an empty trailing page.');
+
+$contact_schema = array(
+    'version' => 2,
+    'blocks' => array(
+        array('id' => 'b_1', 'cells' => 2, 'fields' => array(
+            array('key' => 'name', 'type' => 'text', 'label' => 'Name', 'required' => true, 'cell' => 0),
+            array('key' => 'email', 'type' => 'email', 'label' => 'Email', 'required' => true, 'cell' => 1),
+        )),
+        array('id' => 'b_2', 'cells' => 1, 'fields' => array(
+            array('key' => 'message', 'type' => 'textarea', 'label' => 'Message', 'required' => true, 'cell' => 0),
+        )),
+    ),
+);
+$form_id = wp_insert_post(array(
+    'post_type' => 'uaf_form',
+    'post_status' => 'publish',
+    'post_title' => 'UA Forms smoke test contact form',
+), true);
+uaf_test_assert(!is_wp_error($form_id) && $form_id, 'A form can be created.');
+update_post_meta($form_id, '_uaf_schema', UAF_Schema::normalize($contact_schema));
+update_post_meta($form_id, '_uaf_form_settings', UAF_Mailer::sanitize_settings(array()));
+$rendered = do_shortcode('[ua_form id="' . (int) $form_id . '"]');
+uaf_test_assert(strpos($rendered, '<form') !== false && strpos($rendered, 'uaf_fields[name]') !== false, 'The ua_form shortcode renders a working form.');
+
+update_option('uaf_settings', array(
+    'email' => get_option('admin_email'),
+    'uapm_mode' => 'local',
+    'uapm_hub_url' => 'https://example.com',
+));
+$no_dependencies = UAF_Integrations::check_dependencies(array(
+    'schema' => $contact_schema,
+    'settings' => array(),
+));
+uaf_test_assert(empty($no_dependencies), 'A basic form has no optional plugin dependencies.');
+
+$product_missing = UAF_Integrations::check_dependencies(array(
+    'schema' => array('version' => 2, 'blocks' => array(array('id' => 'b', 'cells' => 1, 'fields' => array(array('key' => 'sub', 'type' => 'subscription'))))),
+    'settings' => array('subscription' => array('post_type' => 'product', 'taxonomy' => 'product_cat', 'term_ids' => array())),
+));
+uaf_test_assert(!empty(array_filter($product_missing, function($item) { return $item['key'] === 'woocommerce'; })), 'WooCommerce dependency is reported when missing.');
+
+$hivepress_missing = UAF_Integrations::check_dependencies(array(
+    'schema' => array('version' => 2, 'blocks' => array(array('id' => 'b', 'cells' => 1, 'fields' => array(array('key' => 'sub', 'type' => 'subscription'))))),
+    'settings' => array('subscription' => array('post_type' => 'hp_listing', 'taxonomy' => 'hp_listing_category', 'term_ids' => array())),
+));
+uaf_test_assert(!empty(array_filter($hivepress_missing, function($item) { return $item['key'] === 'hivepress'; })), 'HivePress dependency is reported when missing.');
+
+$uapm_missing = UAF_Integrations::check_dependencies(array(
+    'schema' => array('version' => 2, 'blocks' => array(array('id' => 'b', 'cells' => 1, 'fields' => array(array('key' => 'project', 'type' => 'project_select'))))),
+    'settings' => array(),
+));
+uaf_test_assert(!empty(array_filter($uapm_missing, function($item) { return $item['key'] === 'uapm'; })), 'UA Project Manager dependency is reported when missing.');
+
+$term_a = wp_insert_term('UA Forms Test Category A', 'category');
+$term_b = wp_insert_term('UA Forms Test Category B', 'category');
+uaf_test_assert(!is_wp_error($term_a) && !is_wp_error($term_b), 'Test categories can be created.');
+$term_a_id = (int) $term_a['term_id'];
+$term_b_id = (int) $term_b['term_id'];
+
+$subscribers_table = $wpdb->prefix . 'uaf_subscribers';
+$queue_table = $wpdb->prefix . 'uaf_digest_queue';
+$wpdb->delete($subscribers_table, array('email' => 'uaf-all@example.test'));
+$wpdb->delete($subscribers_table, array('email' => 'uaf-a@example.test'));
+$wpdb->delete($subscribers_table, array('email' => 'uaf-b@example.test'));
+
+$insert_subscriber = function($email, $terms) use ($wpdb, $subscribers_table) {
+    $wpdb->insert($subscribers_table, array(
+        'email' => $email,
+        'form_id' => 0,
+        'post_type' => 'post',
+        'taxonomy' => 'category',
+        'term_ids' => wp_json_encode($terms),
+        'status' => 'active',
+        'confirm_hash' => '',
+        'unsubscribe_hash' => '',
+        'last_sent_post_id' => 0,
+        'return_url' => home_url('/'),
+        'created_at' => current_time('mysql'),
+    ));
+    return (int) $wpdb->insert_id;
+};
+$all_id = $insert_subscriber('uaf-all@example.test', array());
+$a_id = $insert_subscriber('uaf-a@example.test', array($term_a_id));
+$b_id = $insert_subscriber('uaf-b@example.test', array($term_b_id));
+uaf_test_assert($all_id && $a_id && $b_id, 'Active subscribers can be stored.');
+
+$post_id = wp_insert_post(array(
+    'post_type' => 'post',
+    'post_status' => 'draft',
+    'post_title' => 'UA Forms digest queue test',
+    'post_content' => 'Digest test content',
+), true);
+uaf_test_assert(!is_wp_error($post_id) && $post_id, 'A test post can be created.');
+wp_update_post(array('ID' => $post_id, 'post_status' => 'publish'));
+wp_set_object_terms($post_id, array($term_a_id), 'category');
+uaf_test_assert(wp_next_scheduled('uaf_prepare_digest', array((int) $post_id)) !== false, 'First publication schedules delayed digest preparation.');
+UAF_Subscriptions::prepare_digest($post_id);
+$queued_ids = array_map('intval', (array) $wpdb->get_col($wpdb->prepare(
+    "SELECT subscriber_id FROM {$queue_table} WHERE post_id = %d ORDER BY subscriber_id ASC",
+    $post_id
+)));
+sort($queued_ids);
+$expected_ids = array($all_id, $a_id);
+sort($expected_ids);
+uaf_test_assert($queued_ids === $expected_ids, 'Digest queue includes all-category and matching-category subscribers only.');
+
+$GLOBALS['uaf_test_mail'] = array();
+add_filter('pre_wp_mail', function($pre, $atts) {
+    $GLOBALS['uaf_test_mail'][] = $atts;
+    return true;
+}, 10, 2);
+UAF_Subscriptions::send_digest_batch($post_id, 0);
+$sent_count = (int) $wpdb->get_var($wpdb->prepare(
+    "SELECT COUNT(*) FROM {$queue_table} WHERE post_id = %d AND status = 'sent'",
+    $post_id
+));
+uaf_test_assert($sent_count === 2, 'Digest batches send to the correct subscribers and mark queue entries sent.');
+uaf_test_assert(count($GLOBALS['uaf_test_mail']) >= 2, 'Digest emails are passed to wp_mail.');
+wp_clear_scheduled_hook('uaf_prepare_digest', array((int) $post_id));
+wp_clear_scheduled_hook('uaf_send_digest_batch', array((int) $post_id, 0));
+
+$subscription_form = wp_insert_post(array(
+    'post_type' => 'uaf_form',
+    'post_status' => 'publish',
+    'post_title' => 'UA Forms double opt-in test',
+), true);
+update_post_meta($subscription_form, '_uaf_form_settings', UAF_Mailer::sanitize_settings(array(
+    'subscription' => array('post_type' => 'post', 'taxonomy' => 'category', 'term_ids' => array()),
+)));
+$pending = UAF_Subscriptions::subscribe('uaf-pending@example.test', $subscription_form);
+uaf_test_assert($pending === 'pending', 'A new subscription starts in pending state.');
+$pending_row = $wpdb->get_row($wpdb->prepare(
+    "SELECT * FROM {$subscribers_table} WHERE email = %s AND form_id = %d",
+    'uaf-pending@example.test',
+    $subscription_form
+));
+uaf_test_assert($pending_row && $pending_row->status === 'pending' && $pending_row->confirm_hash !== '', 'Double opt-in stores a confirmation hash before activation.');
+uaf_test_assert(!empty($GLOBALS['uaf_test_mail']) && strpos($GLOBALS['uaf_test_mail'][count($GLOBALS['uaf_test_mail']) - 1]['message'], 'uaf_confirm=') !== false, 'The confirmation email contains a confirmation link.');
+
+$wpdb->update($subscribers_table, array('status' => 'active', 'confirm_hash' => ''), array('id' => (int) $pending_row->id));
+update_post_meta($subscription_form, '_uaf_form_settings', UAF_Mailer::sanitize_settings(array(
+    'subscription' => array('post_type' => 'post', 'taxonomy' => 'category', 'term_ids' => array($term_b_id)),
+)));
+$updated = UAF_Subscriptions::subscribe('uaf-pending@example.test', $subscription_form);
+$updated_row = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$subscribers_table} WHERE id = %d", (int) $pending_row->id));
+uaf_test_assert($updated === true && json_decode($updated_row->term_ids, true) === array($term_b_id), 'An active subscriber can update selected categories without repeating confirmation.');
+
+delete_option('uaf_subscribers_legacy_migrated');
+$legacy_ids = array();
+foreach (array('active', 'pending', 'unsubscribed') as $state) {
+    $legacy_id = wp_insert_post(array(
+        'post_type' => 'uaf_subscriber',
+        'post_status' => 'private',
+        'post_title' => 'Legacy ' . $state,
+    ), true);
+    update_post_meta($legacy_id, '_uaf_sub_email', 'legacy-' . $state . '@example.test');
+    update_post_meta($legacy_id, '_uaf_sub_status', $state);
+    update_post_meta($legacy_id, '_uaf_confirm_hash', $state === 'pending' ? hash('sha256', 'legacy-confirm-token') : '');
+    $legacy_ids[$state] = $legacy_id;
+}
+UAF_Subscriptions::maybe_install();
+foreach (array('active', 'pending', 'unsubscribed') as $state) {
+    $legacy_row = $wpdb->get_row($wpdb->prepare(
+        "SELECT * FROM {$subscribers_table} WHERE email = %s AND form_id = 0",
+        'legacy-' . $state . '@example.test'
+    ));
+    uaf_test_assert($legacy_row && $legacy_row->status === $state, 'Legacy ' . $state . ' subscriber migrates without losing state.');
+}
+$legacy_pending = $wpdb->get_row($wpdb->prepare(
+    "SELECT confirm_hash FROM {$subscribers_table} WHERE email = %s AND form_id = 0",
+    'legacy-pending@example.test'
+));
+uaf_test_assert($legacy_pending && $legacy_pending->confirm_hash === hash('sha256', 'legacy-confirm-token'), 'Legacy pending confirmation hashes are preserved.');
+
+$GLOBALS['uaf_test_premium'] = true;
+add_filter('pre_http_request', function($pre, $args, $url) {
+    if (strpos($url, '/wp-json/upb/v1/service') !== false) {
+        $data = array('id' => 42, 'slug' => 'ua-forms', 'enabled' => true, 'price' => '$20', 'checkout_url' => 'https://checkout.freemius.com/product/42/plan/1');
+    } elseif (strpos($url, '/wp-json/upb/v1/status') !== false) {
+        $data = array('state' => $GLOBALS['uaf_test_premium'] ? 'unlimited' : 'free', 'premium' => (bool) $GLOBALS['uaf_test_premium'], 'days_left' => 0, 'lifetime' => (bool) $GLOBALS['uaf_test_premium']);
+    } elseif (strpos($url, 'raw.githubusercontent.com/portallcomua/UA-Forms/main/update.json') !== false) {
+        $data = array('version' => '2.0.1', 'package' => 'https://github.com/portallcomua/UA-Forms/releases/latest/download/ua-forms-pro.zip', 'tested' => '6.9', 'requires' => '6.0', 'requires_php' => '7.4');
+    } else {
+        return $pre;
+    }
+    return array(
+        'headers' => array(),
+        'body' => wp_json_encode($data),
+        'response' => array('code' => 200, 'message' => 'OK'),
+        'cookies' => array(),
+        'filename' => null,
+    );
+}, 10, 3);
+$service = UAF_PayBox::service(true);
+$status = UAF_PayBox::status(true);
+uaf_test_assert(!is_wp_error($service) && $service['slug'] === 'ua-forms', 'Freemius service details load from the Pay Box REST API.');
+uaf_test_assert(!is_wp_error($status) && !empty($status['premium']), 'Pro entitlement is checked by purchaser email and site domain.');
+delete_transient('uaf_github_update_manifest');
+$transient = (object) array('response' => array());
+$transient = UAF_GitHub_Updater::instance()->inject_update($transient);
+uaf_test_assert(isset($transient->response[plugin_basename(UAF_FILE)]), 'A valid Pro entitlement enables GitHub release updates.');
+$GLOBALS['uaf_test_premium'] = false;
+UAF_PayBox::status(true);
+$transient = (object) array('response' => array(plugin_basename(UAF_FILE) => (object) array('new_version' => '2.0.1')));
+$transient = UAF_GitHub_Updater::instance()->inject_update($transient);
+uaf_test_assert(!isset($transient->response[plugin_basename(UAF_FILE)]), 'GitHub Pro updates are withheld without an active Pay Box entitlement.');
+
+wp_clear_scheduled_hook('uaf_prepare_digest', array((int) $post_id));
+wp_clear_scheduled_hook('uaf_send_digest_batch', array((int) $post_id, 0));
+$wpdb->delete($queue_table, array('post_id' => (int) $post_id));
+$wpdb->delete($subscribers_table, array('email' => 'uaf-all@example.test'));
+$wpdb->delete($subscribers_table, array('email' => 'uaf-a@example.test'));
+$wpdb->delete($subscribers_table, array('email' => 'uaf-b@example.test'));
+$wpdb->delete($subscribers_table, array('email' => 'uaf-pending@example.test'));
+wp_delete_post($post_id, true);
+wp_delete_post($form_id, true);
+wp_delete_post($subscription_form, true);
+foreach ($legacy_ids as $legacy_id) {
+    wp_delete_post($legacy_id, true);
+}
+wp_delete_term($term_a_id, 'category');
+wp_delete_term($term_b_id, 'category');
+
+echo "UA Forms WordPress integration smoke tests passed.\n";
