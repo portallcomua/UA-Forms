@@ -10,6 +10,49 @@ function parseMath(source){
  function expr(){let v=term();while(i<tokens.length&&['+','-'].includes(tokens[i].trim())){let op=tokens[i++].trim(),n=term();v=op==='+'?v+n:v-n;}return v;}
  const result=expr();if(i!==tokens.length||!Number.isFinite(result))throw new Error('Invalid result');return result;
 }
+function validateCheckboxGroups(root){
+ const groups=root.querySelectorAll('[data-uaf-required]');
+ for(const group of groups){
+  const inputs=group.querySelectorAll('input[type=checkbox]');
+  const first=inputs[0];if(!first)continue;
+  const valid=Array.from(inputs).some(input=>input.checked);
+  first.setCustomValidity(valid?'':t('Choose at least one option.','Оберіть хоча б один варіант.'));
+  if(!valid){first.reportValidity();return false;}
+ }
+ return true;
+}
+function setupImagePreviews(form){
+ form.querySelectorAll('input[type=file][data-uaf-image]').forEach(input=>{
+  input.addEventListener('change',()=>{
+   const box=input.closest('.uaf-item')?.querySelector('.uaf-image-preview');if(!box)return;
+   box.innerHTML='';
+   const file=input.files&&input.files[0];if(!file||!file.type.startsWith('image/'))return;
+   const image=document.createElement('img');image.alt=t('Selected image preview','Попередній перегляд зображення');image.src=URL.createObjectURL(file);box.appendChild(image);
+  });
+ });
+}
+function updateMessenger(input){
+ const link=input.closest('.uaf-item')?.querySelector('[data-uaf-messenger]');if(!link)return;
+ const type=link.dataset.uafMessenger||link.getAttribute('data-uaf-messenger');
+ const value=input.value.trim();
+ if(!value){link.href='#';link.setAttribute('aria-disabled','true');return;}
+ link.removeAttribute('aria-disabled');
+ if(type==='viber'){
+  const number=value.replace(/[^\\d+]/g,'');
+  link.href='viber://chat?number='+encodeURIComponent(number);
+ }else{
+  const username=value.replace(/^@/,'');
+  link.href='https://t.me/'+encodeURIComponent(username);
+ }
+}
+function setupMessengerLinks(form){
+ form.querySelectorAll('[data-uaf-messenger]').forEach(link=>{
+  const input=link.closest('.uaf-item')?.querySelector('input');if(!input)return;
+  updateMessenger(input);
+  input.addEventListener('input',()=>updateMessenger(input));
+  link.addEventListener('click',e=>{if(link.getAttribute('aria-disabled')==='true'||link.getAttribute('href')==='#')e.preventDefault();});
+ });
+}
 function setupWizard(form){
  const grid=form.querySelector('.uaf-form-grid');if(!grid||!grid.querySelector('[data-page-break]'))return;
  const pages=[document.createElement('div')];pages[0].className='uaf-form-page';
@@ -19,7 +62,7 @@ function setupWizard(form){
  const nav=document.createElement('div');nav.className='uaf-page-nav';nav.innerHTML='<div class="uaf-progress"><span class="uaf-progress-bar"></span></div><button type="button" class="uaf-prev">'+t('Back','Назад')+'</button><span class="uaf-page-count"></span><button type="button" class="uaf-next">'+t('Next','Далі')+'</button>';grid.after(nav);
  let current=0;const prev=nav.querySelector('.uaf-prev'),next=nav.querySelector('.uaf-next'),count=nav.querySelector('.uaf-page-count'),bar=nav.querySelector('.uaf-progress-bar');
  function show(){pages.forEach((page,index)=>{page.hidden=index!==current;page.querySelectorAll('input,select,textarea,button').forEach(el=>{el.disabled=index!==current;});});prev.hidden=current===0;next.hidden=current===pages.length-1;count.textContent=t('Step ','Крок ')+(current+1)+t(' of ',' з ')+pages.length;bar.style.width=((current+1)/pages.length*100)+'%';}
- function valid(){const controls=pages[current].querySelectorAll('input,select,textarea');for(const el of controls){if(!el.disabled&&!el.checkValidity()){el.reportValidity();return false;}}return true;}
+ function valid(){if(!validateCheckboxGroups(pages[current]))return false;const controls=pages[current].querySelectorAll('input,select,textarea');for(const el of controls){if(!el.disabled&&!el.checkValidity()){el.reportValidity();return false;}}return true;}
  prev.addEventListener('click',()=>{if(current>0){current--;show();}});
  next.addEventListener('click',()=>{if(valid()&&current<pages.length-1){current++;show();}});
  form.addEventListener('uaf:prepare',()=>pages.forEach(page=>page.querySelectorAll('input,select,textarea').forEach(el=>el.disabled=false)));
@@ -35,9 +78,10 @@ function setupCalculator(form){
   });
  });
 }
-document.addEventListener('DOMContentLoaded',()=>document.querySelectorAll('.uaf-form').forEach(form=>{setupWizard(form);setupCalculator(form);}));
+document.addEventListener('DOMContentLoaded',()=>document.querySelectorAll('.uaf-form').forEach(form=>{setupWizard(form);setupCalculator(form);setupImagePreviews(form);setupMessengerLinks(form);}));
 document.addEventListener('submit',function(e){
  const f=e.target.closest('.uaf-form');if(!f)return;e.preventDefault();
+ if(!validateCheckboxGroups(f))return;
  f.dispatchEvent(new Event('uaf:prepare'));
  if(window.tinyMCE&&typeof tinyMCE.triggerSave==='function')tinyMCE.triggerSave();
  const b=f.querySelector('.uaf-submit'),m=f.querySelector('.uaf-feedback');b.disabled=true;m.textContent=t('Sending…','Надсилання…');const d=new FormData(f);d.append('action','uaf_submit');
