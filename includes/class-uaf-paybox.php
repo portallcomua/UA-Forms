@@ -18,18 +18,18 @@ final class UAF_PayBox {
     }
 
     public static function register_local_service() {
-        if (!is_admin() || !function_exists('UAPM\\PayBox\\upb_register_service')) {
+        if (!is_admin() || !function_exists('UAPM\\PayBox\upb_register_service')) {
             return;
         }
         if (get_transient('uaf_paybox_local_service_registered')) {
             return;
         }
         try {
-            $service_id = function_exists('UAPM\\PayBox\\upb_service_id')
-                ? (int) \UAPM\PayBox\\upb_service_id(self::SERVICE)
+            $service_id = function_exists('UAPM\\PayBox\upb_service_id')
+                ? (int) \UAPM\PayBox\upb_service_id(self::SERVICE)
                 : 0;
             if (!$service_id) {
-                $service_id = (int) \UAPM\PayBox\\upb_register_service(self::SERVICE, 'UA Forms', array(
+                $service_id = (int) \UAPM\PayBox\upb_register_service(self::SERVICE, 'UA Forms', array(
                     'description' => 'UA Forms Pro — premium distribution and updates.',
                     'enabled' => 1,
                 ));
