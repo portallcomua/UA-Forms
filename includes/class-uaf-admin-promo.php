@@ -78,7 +78,7 @@ if ( ! class_exists( 'UA_Tools_Admin_Promo', false ) ) {
 			$image = $o['image_id'] ? wp_get_attachment_image_url( (int) $o['image_id'], 'large' ) : '';
 			echo '<input type="hidden" id="uatp-image-id-' . esc_attr( $slug ) . '" name="' . esc_attr( self::option_key( $slug ) ) . '[image_id]" value="' . absint( $o['image_id'] ) . '">';
 			echo '<p><button class="button" id="uatp-select-' . esc_attr( $slug ) . '">' . esc_html( $uk ? 'Вибрати банер із медіатеки' : 'Choose banner from media library' ) . '</button> <button class="button" id="uatp-clear-' . esc_attr( $slug ) . '">' . esc_html( $uk ? 'Очистити' : 'Clear' ) . '</button></p>';
-			echo '<img id="uatp-preview-' . esc_attr( $slug ) . '" src="' . esc_url( $image ?: '' ) . '" style="max-width:360px;height:auto;' . ( $image ? '' : 'display:none;' ) . '">';
+			echo '<img id="uatp-preview-' . esc_attr( $slug ) . '" src="' . esc_url( $image ? $image : '' ) . '" style="max-width:360px;height:auto;' . ( $image ? '' : 'display:none;' ) . '">';
 			echo '<h2>' . esc_html( $uk ? 'Зв’язок з UA Project Manager' : 'UA Project Manager connection' ) . '</h2>';
 			echo '<p>' . esc_html( $uk ? 'ID проєкту з рекламним блоком у UA Project Manager. Якщо активний блок знайдено, він має пріоритет над локальним банером.' : 'Project ID with an advertising block in UA Project Manager. An active linked block takes priority over the local banner.' ) . '</p>';
 			$projects = class_exists( 'UAPM_Projects' ) ? UAPM_Projects::get_all(
