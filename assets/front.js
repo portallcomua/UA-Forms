@@ -70,6 +70,17 @@ function setupWizard(form){
  function valid(){
   if(window.tinyMCE&&typeof window.tinyMCE.triggerSave==='function')window.tinyMCE.triggerSave();
   if(!validateCheckboxGroups(pages[current]))return false;
+  const requiredEditors=pages[current].querySelectorAll('[data-uaf-editor-required="1"]');
+  for(const wrapper of requiredEditors){
+   const textarea=wrapper.querySelector('textarea');
+   const value=textarea?String(textarea.value||''):'';
+   const plain=value.replace(/<[^>]*>/g,'').replace(/&nbsp;|&#160;|\\s/g,'').trim();
+   if(!plain){
+    if(textarea){textarea.setAttribute('aria-invalid','true');if(window.tinyMCE&&window.tinyMCE.get(textarea.id))window.tinyMCE.get(textarea.id).focus();else textarea.focus();}
+    return false;
+   }
+   if(textarea)textarea.removeAttribute('aria-invalid');
+  }
   const controls=pages[current].querySelectorAll('input,select,textarea');
   for(const el of controls){if(!el.disabled&&!el.checkValidity()){el.reportValidity();return false;}}
   return true;
