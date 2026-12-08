@@ -47,12 +47,17 @@ final class UAF_Builder {
         update_post_meta($id, '_uaf_columns', $columns);
         $settings = json_decode(wp_unslash($_POST['settings'] ?? '[]'), true);
         if (is_array($settings)) {
-            update_post_meta($id, '_uaf_form_settings', UAF_Mailer::sanitize_settings($settings));
+            $settings = UAF_Mailer::sanitize_settings($settings);
+            update_post_meta($id, '_uaf_form_settings', $settings);
+        } else {
+            $settings = get_post_meta($id, '_uaf_form_settings', true);
         }
+        $dependencies = UAF_Integrations::check_dependencies(array('schema' => $schema, 'settings' => $settings));
 
         wp_send_json_success(array(
             'id' => (int) $id,
             'shortcode' => '[ua_form id="' . (int) $id . '"]',
+            'dependencies' => $dependencies,
         ));
     }
 
