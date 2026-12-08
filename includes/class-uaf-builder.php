@@ -13,7 +13,7 @@ final class UAF_Builder {
     public static function save_form() {
         check_ajax_referer('uaf_admin', 'nonce');
         if (!current_user_can('manage_options')) {
-            wp_send_json_error(array('message' => 'Forbidden'), 403);
+            wp_send_json_error(array('message' => uaf_t('Недостатньо прав.', 'Forbidden.')), 403);
         }
 
         $id = absint($_POST['id'] ?? 0);
@@ -110,7 +110,7 @@ final class UAF_Builder {
         $id = absint($_POST['template_id'] ?? 0);
         $template = get_post($id);
         if (!$template || $template->post_type !== 'uaf_template' || get_post_meta($id, '_uaf_builtin_key', true)) {
-            wp_send_json_error(array('message' => 'Built-in templates cannot be edited.'), 403);
+            wp_send_json_error(array('message' => uaf_t('Вбудовані шаблони не можна редагувати.', 'Built-in templates cannot be edited.')), 403);
         }
         $title = sanitize_text_field(wp_unslash($_POST['title'] ?? $template->post_title));
         $schema = UAF_Schema::normalize(json_decode(wp_unslash($_POST['schema'] ?? '[]'), true));
