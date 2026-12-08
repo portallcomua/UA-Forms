@@ -318,6 +318,10 @@ final class UAF_PayBox {
             30 * MINUTE_IN_SECONDS
         );
 
+        // Pay Box activates the Pro entitlement when the Privat Envelope request is created.
+        delete_transient(self::status_cache_key());
+        self::status(true);
+
         self::redirect_payment_state('privat_ready');
     }
 
@@ -366,6 +370,7 @@ final class UAF_PayBox {
         $notice = sanitize_key(wp_unslash($_GET['uaf_paybox'] ?? ''));
 
         echo '<hr><h2>' . esc_html(uaf_t('UA Forms PRO', 'UA Forms Pro')) . '</h2>';
+        self::render_privat_request();
 
         if ($is_premium) {
             if (!empty($status['lifetime'])) {
@@ -406,6 +411,5 @@ final class UAF_PayBox {
             echo '</form>';
         }
 
-        self::render_privat_request();
     }
 }
