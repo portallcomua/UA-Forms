@@ -108,7 +108,16 @@ function render(){
 function initSortables(){
  $('#uaf-fields').sortable({items:'>.uaf-block',handle:'.uaf-block-handle',cancel:'.uaf-block-header input,.uaf-block-header select',update:syncDom});
  $('.uaf-palette-item').attr('draggable','true');
- $('.uaf-field-handle').attr('draggable','true');
+ $('.uaf-cell-canvas').sortable({
+  connectWith:'.uaf-cell-canvas',
+  items:'> .uaf-field-card',
+  handle:'.uaf-field-handle',
+  placeholder:'uaf-sort-placeholder',
+  tolerance:'pointer',
+  forcePlaceholderSize:true,
+  update:syncDom,
+  receive:syncDom
+ });
 }
 function moveField(fieldKey,targetBlockId,targetCell,targetCard,clientY){
  const field=fieldByKey(fieldKey);
@@ -139,17 +148,6 @@ $(document).on('dragstart','.uaf-palette-item',function(e){
  if(!transfer)return;
  transfer.setData('text/uaf-field-type',String($(this).data('type')||''));
  transfer.effectAllowed='copy';
-});
-// Native HTML5 drag-and-drop works for both mouse and keyboard-assisted browsers.
-$(document).on('dragstart','.uaf-field-handle',function(e){
- const transfer=e.originalEvent&&e.originalEvent.dataTransfer;
- if(!transfer)return;
- const key=$(this).closest('.uaf-field-card').data('field-key');
- transfer.setData('text/uaf-field-key',String(key||''));
- transfer.effectAllowed='move';
-});
-$(document).on('dragend','.uaf-field-handle',function(){
- $('.uaf-cell-canvas').removeClass('uaf-drop-target');
 });
 $(document).on('dragover','.uaf-cell-canvas',function(e){
  e.preventDefault();
