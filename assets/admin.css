@@ -10,3 +10,29 @@
 #uaf-sub-terms label{font-weight:400;margin:6px 0}
 #uaf-sub-terms .uaf-sub-term-list{padding-left:12px}
 .uaf-dependency-warning{padding:10px 12px;background:#fcf0f1;border-left:4px solid #d63638}
+
+
+/* UA Forms v2 block and cell builder */
+.uaf-canvas-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.uaf-block{border:1px solid #c3c4c7;background:#fff;border-radius:8px;margin:0 0 16px;overflow:hidden}
+.uaf-block-header{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;background:#f6f7f7;border-bottom:1px solid #dcdcde}
+.uaf-block-header>strong{white-space:nowrap}
+.uaf-block-title{flex:1 1 150px;min-width:120px}
+.uaf-block-header input[type=text],.uaf-block-header select{max-width:150px}
+.uaf-block-handle,.uaf-field-handle{cursor:grab;color:#646970;font-size:18px;line-height:1}
+.uaf-new-page{font-size:12px;white-space:nowrap}
+.uaf-block-cells{display:grid;grid-template-columns:var(--uaf-builder-columns);gap:12px;padding:12px}
+.uaf-cell-canvas{min-width:0;min-height:105px;padding:10px;border:1px dashed #a7aaad;border-radius:6px;background:#fbfbfc}
+.uaf-cell-label{font-size:11px;color:#646970;text-transform:uppercase;letter-spacing:.04em;margin-bottom:8px}
+.uaf-field-card{position:relative;display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 8px;padding:10px 32px 10px 10px;background:#fff;border:1px solid #c3c4c7;border-radius:6px;cursor:pointer}
+.uaf-field-card.selected{border-color:#2271b1;box-shadow:0 0 0 1px #2271b1}
+.uaf-field-card small{color:#646970}
+.uaf-field-name{font-weight:600;flex:1 1 auto}
+.uaf-field-card button{border:0;background:transparent;color:#50575e;cursor:pointer;padding:2px 5px}
+.uaf-field-card .uaf-field-delete{position:absolute;right:3px;top:4px;font-size:17px;color:#b32d2e}
+.uaf-sort-placeholder{height:52px;border:2px dashed #2271b1;background:#f0f6fc;margin-bottom:8px}
+.uaf-property-hint{padding:8px;background:#f0f6fc;border-left:3px solid #2271b1}
+#uaf-properties>label,#uaf-form-settings>label{display:block;margin:0 0 12px;font-weight:600}
+#uaf-properties input:not([type=checkbox]),#uaf-properties textarea,#uaf-properties select,#uaf-form-settings input:not([type=checkbox]),#uaf-form-settings textarea,#uaf-form-settings select{display:block;width:100%;max-width:100%;box-sizing:border-box;margin-top:5px}
+#uaf-properties textarea,#uaf-form-settings textarea{min-height:64px}
+@media(max-width:1100px){.uaf-block-cells{grid-template-columns:1fr!important}}
