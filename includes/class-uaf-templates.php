@@ -151,6 +151,9 @@ final class UAF_Templates {
             if (is_wp_error($id) || !$id) {
                 continue;
             }
+            if (get_the_title($id) !== $template['title']) {
+                wp_update_post(array('ID' => $id, 'post_title' => $template['title']));
+            }
             update_post_meta($id, '_uaf_builtin_key', $key);
             update_post_meta($id, '_uaf_schema', UAF_Schema::normalize($template['schema']));
             update_post_meta($id, '_uaf_form_settings', $template['settings']);
