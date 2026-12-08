@@ -291,6 +291,86 @@ final class UAF_Subscriptions {
     }
 
     /**
+     * Confirm a subscriber from the double opt-in email.
+     */
+    public static function confirm_subscriber($subscriber_id, $token) {
+        global $wpdb;
+        $subscriber_id = absint($subscriber_id);
+        $token = sanitize_text_field($token);
+        if (!$subscriber_id || !$token) {
+            return false;
+        }
+        $table = $wpdb->prefix . 'uaf_subscribers';
+        $subscriber = $wpdb->get_row($wpdb->prepare("SELECT confirm_hash FROM {$table} WHERE id = %d", $subscriber_id));
+        if (!$subscriber || empty($subscriber->confirm_hash) || !hash_equals((string) $subscriber->confirm_hash, hash('sha256', $token))) {
+            return false;
+        }
+        return $wpdb->update($table, array(
+            'status' => 'active',
+            'confirm_hash' => '',
+            'confirmed_at' => current_time('mysql'),
+        ), array('id' => $subscriber_id)) !== false;
+    }
+
+    /**
+     * Unsubscribe a subscriber using the signed one-click token.
+     */
+    public static function unsubscribe_subscriber($subscriber_id, $token) {
+        global $wpdb;
+        $subscriber_id = absint($subscriber_id);
+        $token = sanitize_text_field($token);
+        if (!$subscriber_id || !$token) {
+            return false;
+        }
+        $table = $wpdb->prefix . 'uaf_subscribers';
+        $subscriber = $wpdb->get_row($wpdb->prepare("SELECT unsubscribe_hash FROM {$table} WHERE id = %d", $subscriber_id));
+        if (!$subscriber || empty($subscriber->unsubscribe_hash) || !hash_equals((string) $subscriber->unsubscribe_hash, hash('sha256', $token))) {
+            return false;
+        }
+        return $wpdb->update($table, array('status' => 'unsubscribed'), array('id' => $subscriber_id)) !== false;
+    }
+
+    /**
+     * Confirm a subscriber created by the legacy CPT-based subscription system.
+     */
+    public static function confirm_legacy_subscriber($subscriber_id, $token) {
+        $subscriber_id = absint($subscriber_id);
+        $token = sanitize_text_field($token);
+        $legacy = get_post($subscriber_id);
+        if (!$legacy || $legacy->post_type !== 'uaf_subscriber' || !$token) {
+            return false;
+        }
+        $expected = (string) get_post_meta($subscriber_id, '_uaf_confirm_hash', true);
+        if (!$expected || !hash_equals($expected, hash('sha256', $token))) {
+            return false;
+        }
+        update_post_meta($subscriber_id, '_uaf_sub_status', 'active');
+        delete_post_meta($subscriber_id, '_uaf_confirm_hash');
+        update_post_meta($subscriber_id, '_uaf_confirmed_at', current_time('mysql'));
+        self::sync_legacy_subscriber($subscriber_id, 'active');
+        return true;
+    }
+
+    /**
+     * Unsubscribe a subscriber created by the legacy CPT-based subscription system.
+     */
+    public static function unsubscribe_legacy_subscriber($subscriber_id, $token) {
+        $subscriber_id = absint($subscriber_id);
+        $token = sanitize_text_field($token);
+        $legacy = get_post($subscriber_id);
+        if (!$legacy || $legacy->post_type !== 'uaf_subscriber' || !$token) {
+            return false;
+        }
+        $expected = hash_hmac('sha256', 'uaf_unsubscribe_' . $subscriber_id, wp_salt('auth'));
+        if (!hash_equals($expected, $token)) {
+            return false;
+        }
+        update_post_meta($subscriber_id, '_uaf_sub_status', 'unsubscribed');
+        self::sync_legacy_subscriber($subscriber_id, 'unsubscribed');
+        return true;
+    }
+
+    /**
      * Confirm subscriptions or process one-click unsubscribe links.
      */
     public static function handle_actions() {
@@ -302,22 +382,10 @@ final class UAF_Subscriptions {
             $legacy = get_post($legacy_id);
             if ($legacy && $legacy->post_type === 'uaf_subscriber') {
                 $legacy_status = 'invalid';
-                if ($confirm) {
-                    $expected = (string) get_post_meta($legacy_id, '_uaf_confirm_hash', true);
-                    if ($expected && hash_equals($expected, hash('sha256', $confirm))) {
-                        update_post_meta($legacy_id, '_uaf_sub_status', 'active');
-                        delete_post_meta($legacy_id, '_uaf_confirm_hash');
-                        update_post_meta($legacy_id, '_uaf_confirmed_at', current_time('mysql'));
-                        self::sync_legacy_subscriber($legacy_id, 'active');
-                        $legacy_status = 'confirmed';
-                    }
-                } elseif ($unsubscribe) {
-                    $expected = hash_hmac('sha256', 'uaf_unsubscribe_' . $legacy_id, wp_salt('auth'));
-                    if (hash_equals($expected, $unsubscribe)) {
-                        update_post_meta($legacy_id, '_uaf_sub_status', 'unsubscribed');
-                        self::sync_legacy_subscriber($legacy_id, 'unsubscribed');
-                        $legacy_status = 'unsubscribed';
-                    }
+                if ($confirm && self::confirm_legacy_subscriber($legacy_id, $confirm)) {
+                    $legacy_status = 'confirmed';
+                } elseif ($unsubscribe && self::unsubscribe_legacy_subscriber($legacy_id, $unsubscribe)) {
+                    $legacy_status = 'unsubscribed';
                 }
                 $legacy_return = wp_validate_redirect((string) get_post_meta($legacy_id, '_uaf_return_url', true), home_url('/'));
                 wp_safe_redirect(add_query_arg('uaf_subscription', $legacy_status, remove_query_arg(array('uaf_confirm','uaf_unsubscribe','uaf_subscriber','uaf_subscription'), $legacy_return)));
@@ -339,17 +407,9 @@ final class UAF_Subscriptions {
         }
 
         $status = 'invalid';
-        if ($confirm) {
-            if (hash_equals((string) $subscriber->confirm_hash, hash('sha256', $confirm))) {
-                $wpdb->update($table, array(
-                    'status' => 'active',
-                    'confirm_hash' => '',
-                    'confirmed_at' => current_time('mysql'),
-                ), array('id' => $id));
-                $status = 'confirmed';
-            }
-        } elseif ($unsubscribe && hash_equals((string) $subscriber->unsubscribe_hash, hash('sha256', $unsubscribe))) {
-            $wpdb->update($table, array('status' => 'unsubscribed'), array('id' => $id));
+        if ($confirm && self::confirm_subscriber($id, $confirm)) {
+            $status = 'confirmed';
+        } elseif ($unsubscribe && self::unsubscribe_subscriber($id, $unsubscribe)) {
             $status = 'unsubscribed';
         }
 
