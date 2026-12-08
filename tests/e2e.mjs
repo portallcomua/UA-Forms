@@ -135,7 +135,7 @@ try {
   await page.locator('#uaf-preview').click();
   const preview = await popupPromise;
   await preview.locator('form.uaf-form').waitFor();
-  if (!(await preview.locator('input[type="email"][name^="uaf_fields["]').count())) {
+  if (!(await preview.locator('input[type="email"][name^="uaf_fields["').count())) {
     throw new Error('The saved form preview does not contain its email field.');
   }
   if ((await preview.locator('.uaf-submit').innerText()) !== 'Send inquiry'
@@ -222,8 +222,9 @@ try {
     throw new Error('The multi-page form did not advance to its final step.');
   }
   const finalStep = wizard.locator('.uaf-form-page').nth(2);
-  if (!(await finalStep.locator('input[type="checkbox"]').first().evaluate(element => element.required))) {
-    throw new Error('The final-step consent checkbox is not marked as required.');
+  const requiredConsent = finalStep.locator('.uaf-choice-group[data-uaf-required="1"]');
+  if (!(await requiredConsent.count()) || !(await requiredConsent.locator('input[type="checkbox"]').count())) {
+    throw new Error('The final-step consent checkbox group is not marked as required.');
   }
   await wizard.locator('.uaf-captcha').waitFor();
   await wizard.close();
