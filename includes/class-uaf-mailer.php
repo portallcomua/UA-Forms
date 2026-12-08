@@ -279,10 +279,20 @@ final class UAF_Mailer {
                     } else {
                         $subscription_email = $value;
                     }
-                } elseif (in_array($type, array('phone','viber','telegram'), true)) {
-                    if (strlen(preg_replace('/\D/', '', $value)) < 7) {
+                } elseif (in_array($type, array('phone','viber'), true)) {
+                    if (strlen(preg_replace('/\\D/', '', $value)) < 7) {
                         wp_send_json_error(array('message' => sprintf(uaf_t('Поле «%s» містить некоректний номер.', 'The field “%s” contains an invalid number.'), $field['label'])));
                     }
+                } elseif ($type === 'telegram') {
+                    $username = ltrim($value, '@');
+                    if (!preg_match('/^[A-Za-z0-9_]{5,32}$/', $username)) wp_send_json_error(array('message' => uaf_t('Вкажіть коректний Telegram username.', 'Enter a valid Telegram username.')));
+                    $value = '@' . $username;
+                } elseif ($type === 'url') {
+                    if (!wp_http_validate_url($value)) wp_send_json_error(array('message' => sprintf(uaf_t('Поле «%s» містить некоректне посилання.', 'The field “%s” contains an invalid URL.'), $field['label'])));
+                } elseif ($type === 'date') {
+                    $date = DateTime::createFromFormat('Y-m-d', $value);
+                    if (!$date || $date->format('Y-m-d') !== $value) wp_send_json_error(array('message' => sprintf(uaf_t('Поле «%s» містить некоректну дату.', 'The field “%s” contains an invalid date.'), $field['label'])));
+                    if ((!empty($field['min']) && $value < $field['min']) || (!empty($field['max']) && $value > $field['max'])) wp_send_json_error(array('message' => sprintf(uaf_t('Дата в полі «%s» поза дозволеним діапазоном.', 'The date in “%s” is outside the allowed range.'), $field['label'])));
                 } elseif ($type === 'number' || $type === 'calculator') {
                     $number = (float) $value;
                     if ($number < (float) ($field['min'] ?? 0) || $number > (float) ($field['max'] ?? 100000)) {
