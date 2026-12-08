@@ -10,7 +10,6 @@ final class UA_Forms {
   add_action('init',[$this,'seed_default_templates'],40);
   add_action('init',array('UAF_Widget','register_block'));
   add_action('widgets_init',array('UAF_Widget','register_widget'));
-  add_action('init',[$this,'register_paybox_service'],30);
   add_action('admin_menu',[$this,'menu']);
   add_action('admin_enqueue_scripts',[$this,'admin_assets']);
   add_action('wp_enqueue_scripts',[$this,'front_register']);
@@ -29,8 +28,6 @@ final class UA_Forms {
   add_action('admin_post_uaf_settings',[$this,'save_settings']);
   add_action('admin_post_uaf_refresh_projects',[$this,'refresh_projects']);
   add_action('admin_post_uaf_check_updates',[$this,'check_updates']);
-  add_action('admin_post_uaf_refresh_price',[$this,'refresh_price']);
-  add_action('uapm_pro_access_changed',[$this,'uapm_access_changed'],10,5);
   add_filter('plugin_action_links_'.plugin_basename(__FILE__),[$this,'action_links']);
   if(file_exists(UAF_PATH.'includes/class-uaf-github-updater.php')){require_once UAF_PATH.'includes/class-uaf-github-updater.php';if(class_exists('UAF_GitHub_Updater'))UAF_GitHub_Updater::instance();}
  }
@@ -76,15 +73,6 @@ final class UA_Forms {
   $v=get_post_meta($id,'_uaf_schema',true);
   return UAF_Schema::normalize($v,get_post_meta($id,'_uaf_columns',true)?:2);
  }
- public function register_paybox_service(){ $this->paybox_service(); }
- private function paybox_service(){
-  if(function_exists('UAPM\PayBox\upb_register_service')){
-   \UAPM\PayBox\upb_register_service('ua-forms','UA Forms',['description'=>'UA Forms Pro — complete form builder with Pay Box integration and GitHub updates.','enabled'=>1]);
-   return function_exists('UAPM\PayBox\upb_get_service')?\UAPM\PayBox\upb_get_service('ua-forms'):null;
-  }
-  return null;
- }
- private function paybox_service_id(){return function_exists('UAPM\PayBox\upb_service_id')?(int)\UAPM\PayBox\upb_service_id('ua-forms'):0;}
  public function builder(){
   if(!current_user_can('manage_options'))return;
   $id=absint($_GET['form']??0);
@@ -274,6 +262,7 @@ final class UA_Forms {
     <hr><h2><?php echo esc_html($this->message('Project list status','Стан списку проєктів')); ?></h2>
   <?php if(is_wp_error($projects)): ?><div class="notice notice-warning inline"><p><?php echo esc_html($projects->get_error_message()); ?></p></div><?php else: ?><p><?php echo esc_html(sprintf($this->message('%d active projects loaded.','Завантажено активних проєктів: %d.'),count($projects))); ?></p><?php endif; ?>
   <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('uaf_refresh_projects'); ?><input type="hidden" name="action" value="uaf_refresh_projects"><button class="button"><?php echo esc_html($this->message('Refresh project list','Оновити список проєктів')); ?></button></form>
+  <?php if (class_exists('UAF_PayBox')) : UAF_PayBox::render_settings(); endif; ?>
   </div><?php
   echo ob_get_clean();
  }
@@ -305,44 +294,5 @@ final class UA_Forms {
   $status=is_wp_error($result)?'error':'refreshed';
   wp_safe_redirect(add_query_arg('uaf_projects',$status,admin_url('admin.php?page=uaf-settings')));exit;
  }
- private function get_price(){
-  $service=$this->paybox_service();
-  if(!$service||!class_exists('UAPM\PayBox\UPB_Freemius'))return false;
-  $price=\UAPM\PayBox\UPB_Freemius::service_pricing($service);
-  return !empty($price['usd_price'])?$price:false;
- }
- private function format_price($p){
-  $out='$'.number_format_i18n((float)$p['usd_price'],2);
-  if(!empty($p['uah_price']))$out.=' (≈ '.number_format_i18n((float)$p['uah_price'],0).' грн)';
-  return $out.' / one-time';
- }
- private function upgrade_url(){
-  $service=$this->paybox_service();
-  if($service&&class_exists('UAPM\PayBox\UPB_Freemius'))return \UAPM\PayBox\UPB_Freemius::checkout_url($service);
-  return 'https://uaserver.pp.ua/';
- }
- private function privat_checkout_url(){
-  $service=$this->paybox_service();
-  if(is_array($service)){
-   if(!empty($service['privat_konvert_enabled'])&&!empty($service['privat_konvert_url']))return esc_url_raw($service['privat_konvert_url']);
-   if(!empty($service['privat_enabled'])&&!empty($service['privat_url']))return esc_url_raw($service['privat_url']);
-  }
-  if(is_object($service)){
-   if(!empty($service->privat_konvert_enabled)&&!empty($service->privat_konvert_url))return esc_url_raw($service->privat_konvert_url);
-   if(!empty($service->privat_enabled)&&!empty($service->privat_url))return esc_url_raw($service->privat_url);
-  }
-  return '';
- }
- public function refresh_price(){
-  if(!current_user_can('manage_options'))wp_die('Forbidden');
-  check_admin_referer('uaf_refresh_price');
-  $sid=$this->paybox_service_id();
-  if($sid&&class_exists('UAPM\PayBox\UPB_Services')){
-   $all=\UAPM\PayBox\UPB_Services::all();
-   if(isset($all[$sid])){unset($all[$sid]['freemius_price_cache']);\UAPM\PayBox\UPB_Services::save($sid,$all[$sid]);}
-  }
-  $this->get_price();
-  wp_safe_redirect(admin_url('admin.php?page=uaf-settings'));exit;
- }
- public function uapm_access_changed($project_id,$target,$type,$active,$payment_id){ /* Pro access is verified by UA Pay Box's signed Freemius license records. */ }
+
 }
