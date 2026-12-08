@@ -65,6 +65,7 @@ $v2 = UAF_Schema::normalize(array(
 ));
 uaf_test_assert(count($v2['blocks']) === 1 && !empty($v2['blocks'][0]['new_page']), 'A pagebreak field becomes a block page boundary.');
 uaf_test_assert(count($v2['blocks'][0]['fields']) === 2, 'Pagebreak markers are not stored as visitor fields.');
+uaf_test_assert(UAF_Schema::has_field_type($v2, 'email') && !UAF_Schema::has_field_type($v2, 'calculator'), 'Schema field-type lookup detects supported fields accurately.');
 
 $legacy = UAF_Schema::normalize(array(
     array('key' => 'old_name', 'type' => 'text', 'label' => 'Name'),
@@ -84,6 +85,11 @@ $contact_schema = array(
         )),
         array('id' => 'b_2', 'cells' => 1, 'fields' => array(
             array('key' => 'message', 'type' => 'textarea', 'label' => 'Message', 'required' => true, 'cell' => 0),
+        )),
+        array('id' => 'b_3', 'cells' => 1, 'fields' => array(
+            array('key' => 'choice_select', 'type' => 'select', 'label' => 'Select', 'options' => array('A', 'B'), 'default' => 'B'),
+            array('key' => 'choice_radio', 'type' => 'radio', 'label' => 'Radio', 'options' => array('A', 'B'), 'default' => 'B'),
+            array('key' => 'choice_checkbox', 'type' => 'checkbox', 'label' => 'Checkbox', 'options' => array('A', 'B'), 'default' => 'A,B'),
         )),
     ),
 );
@@ -111,6 +117,8 @@ uaf_test_assert(UAF_Mailer::phone_is_valid('+1 (415) 555-2671', '+1 (999) 999-99
 
 $rendered = do_shortcode('[ua_form id="' . (int) $form_id . '"]');
 uaf_test_assert(strpos($rendered, '<form') !== false && strpos($rendered, 'uaf_fields[name]') !== false, 'The ua_form shortcode renders a working form.');
+uaf_test_assert(strpos($rendered, 'value="B" selected') !== false, 'Select fields apply their configured default option.');
+uaf_test_assert(strpos($rendered, 'value="B" checked') !== false && strpos($rendered, 'value="A" checked') !== false, 'Radio and checkbox fields apply their configured default values.');
 $block_rendered = UAF_Widget::render_block(array('formId' => (int) $form_id));
 uaf_test_assert(strpos($block_rendered, '<form') !== false, 'The Gutenberg block renders the selected form.');
 $widget = new UA_Forms_Widget();
