@@ -383,6 +383,8 @@ final class UAF_Mailer {
                         $visitor_email = $value;
                     } else {
                         $subscription_email = $value;
+                        $reply_to = $value;
+                        $visitor_email = $value;
                     }
                 } elseif (in_array($type, array('phone','viber'), true)) {
                     if (strlen(preg_replace('/\\D/', '', $value)) < 7) {
