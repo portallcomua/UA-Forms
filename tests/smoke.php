@@ -265,6 +265,10 @@ $wpdb->delete($subscribers_table, array('email' => 'uaf-all@example.test'));
 $wpdb->delete($subscribers_table, array('email' => 'uaf-a@example.test'));
 $wpdb->delete($subscribers_table, array('email' => 'uaf-b@example.test'));
 $wpdb->delete($subscribers_table, array('email' => 'uaf-pending@example.test'));
+$wpdb->delete($subscribers_table, array('form_id' => (int) $subscription_form));
+foreach (array('active', 'pending', 'unsubscribed') as $state) {
+    $wpdb->delete($subscribers_table, array('email' => 'legacy-' . $state . '@example.test', 'form_id' => 0));
+}
 wp_delete_post($post_id, true);
 wp_delete_post($form_id, true);
 wp_delete_post($subscription_form, true);
