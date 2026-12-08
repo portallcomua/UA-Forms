@@ -86,46 +86,105 @@ final class UAF_Subscriptions {
         if (get_option('uaf_subscribers_legacy_migrated')) {
             return;
         }
-        global $wpdb;
-        $table = $wpdb->prefix . 'uaf_subscribers';
         $legacy = get_posts(array(
             'post_type' => 'uaf_subscriber',
             'post_status' => 'private',
             'numberposts' => -1,
         ));
         foreach ($legacy as $old) {
-            $email = sanitize_email(get_post_meta($old->ID, '_uaf_sub_email', true));
-            $status = get_post_meta($old->ID, '_uaf_sub_status', true);
-            if (!is_email($email) || $status !== 'active') {
-                continue;
-            }
-            $existing = $wpdb->get_var($wpdb->prepare(
-                "SELECT id FROM {$table} WHERE email = %s AND form_id = 0 LIMIT 1",
-                $email
-            ));
-            if ($existing) {
-                continue;
-            }
-            $wpdb->insert($table, array(
-                'email' => $email,
-                'form_id' => 0,
-                'post_type' => 'post',
-                'taxonomy' => 'category',
-                'term_ids' => '[]',
-                'status' => 'active',
-                'confirm_hash' => '',
-                'unsubscribe_hash' => '',
-                'last_sent_post_id' => absint(get_post_meta($old->ID, '_uaf_last_sent_post', true)),
-                'return_url' => home_url('/'),
-                'created_at' => $old->post_date ?: current_time('mysql'),
-                'confirmed_at' => get_post_meta($old->ID, '_uaf_confirmed_at', true) ?: current_time('mysql'),
-            ));
-            if ($wpdb->insert_id) {
-                $token = hash_hmac('sha256', 'uaf_unsubscribe_' . (int) $wpdb->insert_id, wp_salt('auth'));
-                $wpdb->update($table, array('unsubscribe_hash' => hash('sha256', $token)), array('id' => (int) $wpdb->insert_id));
-            }
+            self::import_legacy_subscriber((int) $old->ID);
         }
         update_option('uaf_subscribers_legacy_migrated', 1, false);
+    }
+
+    /**
+     * Import one record from the legacy subscriber CPT.
+     *
+     * @param int $legacy_id Legacy subscriber post ID.
+     * @return int
+     */
+    private static function import_legacy_subscriber($legacy_id) {
+        global $wpdb;
+        $legacy = get_post(absint($legacy_id));
+        if (!$legacy || $legacy->post_type !== 'uaf_subscriber') {
+            return 0;
+        }
+
+        $email = sanitize_email(get_post_meta($legacy->ID, '_uaf_sub_email', true));
+        $status = sanitize_key(get_post_meta($legacy->ID, '_uaf_sub_status', true));
+        if (!is_email($email) || !in_array($status, array('pending', 'active', 'unsubscribed'), true)) {
+            return 0;
+        }
+
+        $table = $wpdb->prefix . 'uaf_subscribers';
+        $existing = $wpdb->get_row($wpdb->prepare(
+            "SELECT id FROM {$table} WHERE email = %s AND form_id = 0 LIMIT 1",
+            $email
+        ));
+        $data = array(
+            'email' => $email,
+            'form_id' => 0,
+            'post_type' => 'post',
+            'taxonomy' => 'category',
+            'term_ids' => '[]',
+            'status' => $status,
+            'confirm_hash' => $status === 'pending' ? (string) get_post_meta($legacy->ID, '_uaf_confirm_hash', true) : '',
+            'last_sent_post_id' => absint(get_post_meta($legacy->ID, '_uaf_last_sent_post', true)),
+            'return_url' => wp_validate_redirect((string) get_post_meta($legacy->ID, '_uaf_return_url', true), home_url('/')),
+            'created_at' => $legacy->post_date ?: current_time('mysql'),
+            'confirmed_at' => $status === 'active'
+                ? (get_post_meta($legacy->ID, '_uaf_confirmed_at', true) ?: current_time('mysql'))
+                : null,
+        );
+
+        if ($existing) {
+            $wpdb->update($table, $data, array('id' => (int) $existing->id));
+            return (int) $existing->id;
+        }
+
+        $wpdb->insert($table, $data);
+        $subscriber_id = (int) $wpdb->insert_id;
+        if ($subscriber_id) {
+            $token = hash_hmac('sha256', 'uaf_unsubscribe_' . $subscriber_id, wp_salt('auth'));
+            $wpdb->update($table, array('unsubscribe_hash' => hash('sha256', $token)), array('id' => $subscriber_id));
+        }
+        return $subscriber_id;
+    }
+
+    /**
+     * Synchronize a legacy confirmation or unsubscribe action to the new table.
+     *
+     * @param int    $legacy_id Legacy subscriber post ID.
+     * @param string $status New status.
+     */
+    private static function sync_legacy_subscriber($legacy_id, $status) {
+        global $wpdb;
+        $legacy = get_post(absint($legacy_id));
+        if (!$legacy || $legacy->post_type !== 'uaf_subscriber') {
+            return;
+        }
+        $email = sanitize_email(get_post_meta($legacy->ID, '_uaf_sub_email', true));
+        if (!is_email($email)) {
+            return;
+        }
+        $table = $wpdb->prefix . 'uaf_subscribers';
+        $row = $wpdb->get_row($wpdb->prepare(
+            "SELECT id FROM {$table} WHERE email = %s AND form_id = 0 LIMIT 1",
+            $email
+        ));
+        if (!$row) {
+            self::import_legacy_subscriber($legacy_id);
+            return;
+        }
+        $wpdb->update(
+            $table,
+            array(
+                'status' => $status,
+                'confirm_hash' => '',
+                'confirmed_at' => $status === 'active' ? current_time('mysql') : null,
+            ),
+            array('id' => (int) $row->id)
+        );
     }
 
     /**
@@ -238,12 +297,14 @@ final class UAF_Subscriptions {
                         update_post_meta($legacy_id, '_uaf_sub_status', 'active');
                         delete_post_meta($legacy_id, '_uaf_confirm_hash');
                         update_post_meta($legacy_id, '_uaf_confirmed_at', current_time('mysql'));
+                        self::sync_legacy_subscriber($legacy_id, 'active');
                         $legacy_status = 'confirmed';
                     }
                 } elseif ($unsubscribe) {
                     $expected = hash_hmac('sha256', 'uaf_unsubscribe_' . $legacy_id, wp_salt('auth'));
                     if (hash_equals($expected, $unsubscribe)) {
                         update_post_meta($legacy_id, '_uaf_sub_status', 'unsubscribed');
+                        self::sync_legacy_subscriber($legacy_id, 'unsubscribed');
                         $legacy_status = 'unsubscribed';
                     }
                 }
