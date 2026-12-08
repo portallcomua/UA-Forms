@@ -14,6 +14,11 @@ try {
 
   await page.goto('http://localhost:8888/wp-admin/admin.php?page=ua-forms');
   await page.locator('#uaf-fields').waitFor();
+  const paletteTypes = await page.locator('.uaf-palette-item').evaluateAll(items => items.map(item => item.dataset.type));
+  if (!paletteTypes.includes('pagebreak')) throw new Error('The free page break field is missing from the palette.');
+  if (paletteTypes[paletteTypes.length - 1] !== 'subscription') throw new Error('The subscription field is not last in the palette.');
+  await page.locator('.uaf-palette-item[data-type="heading"] .uaf-palette-help').waitFor();
+  await page.locator('.uaf-palette-item[data-type="divider"] .uaf-palette-help').waitFor();
   await page.locator('.uaf-palette-item[data-type="text"]').click();
   await page.locator('.uaf-palette-item[data-type="email"]').click();
   await page.locator('#uaf-add-block').click();
@@ -80,6 +85,9 @@ try {
   await page.waitForTimeout(500);
   await page.goto('http://localhost:8888/wp-admin/admin.php?page=uaf-templates');
   await page.locator('.uaf-template-card').filter({ hasText: 'UA Forms E2E Template' }).waitFor();
+  if (await page.locator('.uaf-template-preview').count() < 8) {
+    throw new Error('Built-in and custom templates do not all have visual previews.');
+  }
 
   if (pageErrors.length) throw new Error('Browser JavaScript errors: ' + pageErrors.join(' | '));
   console.log('UA Forms builder browser tests passed.');
