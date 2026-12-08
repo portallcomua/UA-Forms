@@ -21,6 +21,7 @@ jobs:
           php -l ua-forms.php
           find includes -name '*.php' -print0 | xargs -0 -r -n1 php -l
           node --check assets/admin.js
+          node --check assets/builder-v2.js
           node --check assets/front.js
           node --check assets/block.js
           node --check scripts/build-wporg.js
