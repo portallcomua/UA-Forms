@@ -22,6 +22,17 @@ uaf_test_assert(class_exists('UA_Forms_Widget'), 'Classic widget class is regist
 uaf_test_assert(class_exists('UAF_Widget'), 'Widget and block integration class is loaded.');
 uaf_test_assert(WP_Block_Type_Registry::get_instance()->is_registered('ua-forms/form'), 'Gutenberg block is registered.');
 
+$uk_locale = function() { return 'uk_UA'; };
+add_filter('locale', $uk_locale, 99);
+uaf_test_assert(uaf_t('Українська', 'English') === 'Українська', 'The language helper selects Ukrainian for uk* locales.');
+$uk_builtin_title = UAF_Templates::builtins()['contact']['title'];
+uaf_test_assert(strpos($uk_builtin_title, 'контакт') !== false || strpos($uk_builtin_title, 'Контакт') !== false, 'Built-in templates are localized in Ukrainian.');
+remove_filter('locale', $uk_locale, 99);
+$other_locale = function() { return 'fr_FR'; };
+add_filter('locale', $other_locale, 99);
+uaf_test_assert(uaf_t('Українська', 'English') === 'English', 'All non-Ukrainian locales use English.');
+remove_filter('locale', $other_locale, 99);
+
 $builtins = UAF_Templates::builtins();
 uaf_test_assert(count($builtins) === 7, 'Exactly seven built-in templates are available.');
 uaf_test_assert(isset($builtins['support'], $builtins['multi-step'], $builtins['subscribe-post'], $builtins['subscribe-product'], $builtins['subscribe-hivepress'], $builtins['contact'], $builtins['callback']), 'All required built-in template types exist.');
