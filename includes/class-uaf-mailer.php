@@ -131,6 +131,25 @@ final class UAF_Mailer {
     }
 
     /**
+     * Delete stored files belonging to a submission.
+     *
+     * @param int $submission_id Submission ID.
+     */
+    public static function delete_submission_files($submission_id) {
+        $files = get_post_meta(absint($submission_id), '_uaf_files', true);
+        if (!is_array($files)) return;
+        $uploads = wp_upload_dir();
+        $base = realpath(trailingslashit($uploads['basedir']) . 'ua-forms');
+        if (!$base) return;
+        foreach ($files as $file) {
+            $path = is_array($file) ? realpath($file['path'] ?? '') : false;
+            if ($path && strpos($path, $base . DIRECTORY_SEPARATOR) === 0 && is_file($path)) {
+                @unlink($path);
+            }
+        }
+    }
+
+    /**
      * Handle a secure download of a stored submission attachment.
      */
     public static function download_submission_file() {
