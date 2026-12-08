@@ -89,6 +89,48 @@ final class UAF_Builder {
     }
 
     /**
+     * Update an existing user-created template.
+     */
+    public static function update_template() {
+        check_ajax_referer('uaf_admin', 'nonce');
+        if (!current_user_can('manage_options')) {
+            wp_send_json_error(array('message' => 'Forbidden'), 403);
+        }
+        $id = absint($_POST['template_id'] ?? 0);
+        $template = get_post($id);
+        if (!$template || $template->post_type !== 'uaf_template' || get_post_meta($id, '_uaf_builtin_key', true)) {
+            wp_send_json_error(array('message' => 'Built-in templates cannot be edited.'), 403);
+        }
+        $title = sanitize_text_field(wp_unslash($_POST['title'] ?? $template->post_title));
+        $schema = UAF_Schema::normalize(json_decode(wp_unslash($_POST['schema'] ?? '[]'), true));
+        $settings = json_decode(wp_unslash($_POST['settings'] ?? '[]'), true);
+        $updated = wp_update_post(array('ID' => $id, 'post_title' => $title), true);
+        if (is_wp_error($updated)) {
+            wp_send_json_error(array('message' => $updated->get_error_message()));
+        }
+        update_post_meta($id, '_uaf_schema', $schema);
+        update_post_meta($id, '_uaf_form_settings', UAF_Mailer::sanitize_settings(is_array($settings) ? $settings : array()));
+        wp_send_json_success(array('id' => $id));
+    }
+
+    /**
+     * Delete a user-created template.
+     */
+    public static function delete_template() {
+        if (!current_user_can('manage_options')) {
+            wp_die('Forbidden');
+        }
+        $id = absint($_GET['template_id'] ?? 0);
+        check_admin_referer('uaf_delete_template_' . $id);
+        $template = get_post($id);
+        if ($template && $template->post_type === 'uaf_template' && !get_post_meta($id, '_uaf_builtin_key', true)) {
+            wp_delete_post($id, true);
+        }
+        wp_safe_redirect(admin_url('admin.php?page=uaf-templates&deleted=1'));
+        exit;
+    }
+
+    /**
      * Return terms for the subscription source selector.
      */
     public static function subscription_terms() {
