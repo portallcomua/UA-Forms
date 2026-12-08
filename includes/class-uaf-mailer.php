@@ -135,14 +135,14 @@ final class UAF_Mailer {
      */
     public static function download_submission_file() {
         if (!current_user_can('manage_options')) {
-            wp_die('Forbidden', 403);
+            wp_die('Forbidden', '', array('response' => 403));
         }
         $submission_id = absint($_GET['submission_id'] ?? 0);
         $index = absint($_GET['file_index'] ?? 0);
         check_admin_referer('uaf_download_file_' . $submission_id . '_' . $index);
         $submission = get_post($submission_id);
         if (!$submission || $submission->post_type !== 'uaf_submission') {
-            wp_die('File not found', 404);
+            wp_die('File not found', '', array('response' => 404));
         }
         $files = get_post_meta($submission_id, '_uaf_files', true);
         $file = is_array($files) ? ($files[$index] ?? null) : null;
