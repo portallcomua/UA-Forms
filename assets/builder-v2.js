@@ -108,6 +108,7 @@ function render(){
 function initSortables(){
  $('#uaf-fields').sortable({items:'>.uaf-block',handle:'.uaf-block-handle',cancel:'.uaf-block-header input,.uaf-block-header select',update:syncDom});
  $('.uaf-palette-item').attr('draggable','true');
+ $('.uaf-field-handle').attr('draggable','true');
 }
 function moveField(fieldKey,targetBlockId,targetCell,targetCard,clientY){
  const field=fieldByKey(fieldKey);
@@ -139,44 +140,16 @@ $(document).on('dragstart','.uaf-palette-item',function(e){
  transfer.setData('text/uaf-field-type',String($(this).data('type')||''));
  transfer.effectAllowed='copy';
 });
-let fieldDragState=null;
-let suppressFieldClick=false;
-window.UAFDragDebug={mousedown:0,mousemove:0,mouseup:0,active:false,target:null,moved:false};
-$(document).on('mousedown','.uaf-field-handle',function(e){
- window.UAFDragDebug.mousedown++;
- if(e.button!==0)return;
- fieldDragState={key:$(this).closest('.uaf-field-card').data('field-key'),startX:e.clientX,startY:e.clientY,active:false};
+// Native HTML5 drag-and-drop works for both mouse and keyboard-assisted browsers.
+$(document).on('dragstart','.uaf-field-handle',function(e){
+ const transfer=e.originalEvent&&e.originalEvent.dataTransfer;
+ if(!transfer)return;
+ const key=$(this).closest('.uaf-field-card').data('field-key');
+ transfer.setData('text/uaf-field-key',String(key||''));
+ transfer.effectAllowed='move';
 });
-$(document).on('mousemove',function(e){
- if(!fieldDragState)return;
- window.UAFDragDebug.mousemove++;
- if(!fieldDragState.active&&Math.hypot(e.clientX-fieldDragState.startX,e.clientY-fieldDragState.startY)<5)return;
- fieldDragState.active=true;
- window.UAFDragDebug.active=true;
- document.body.classList.add('uaf-field-dragging');
+$(document).on('dragend','.uaf-field-handle',function(){
  $('.uaf-cell-canvas').removeClass('uaf-drop-target');
- const cell=document.elementFromPoint(e.clientX,e.clientY);
- if(cell){const target=cell.closest('.uaf-cell-canvas');if(target)target.classList.add('uaf-drop-target');}
- e.preventDefault();
-});
-$(document).on('mouseup',function(e){
- if(!fieldDragState)return;
- window.UAFDragDebug.mouseup++;
- const state=fieldDragState;
- fieldDragState=null;
- document.body.classList.remove('uaf-field-dragging');
- $('.uaf-cell-canvas').removeClass('uaf-drop-target');
- if(!state.active)return;
- const element=document.elementFromPoint(e.clientX,e.clientY);
- const cell=element&&element.closest('.uaf-cell-canvas');
- window.UAFDragDebug.target=cell?{cell:cell.dataset.cell,block:cell.closest('.uaf-block')?.dataset.blockId}:null;
- if(!cell)return;
- const targetCard=element&&element.closest('.uaf-field-card');
- const targetBlock=$(cell).closest('.uaf-block').data('block-id');
- moveField(state.key,targetBlock,Number(cell.dataset.cell),targetCard?targetCard.dataset.fieldKey:'',e.clientY);
- window.UAFDragDebug.moved=true;
- suppressFieldClick=true;
- window.setTimeout(()=>{suppressFieldClick=false;},250);
 });
 $(document).on('dragover','.uaf-cell-canvas',function(e){
  e.preventDefault();
