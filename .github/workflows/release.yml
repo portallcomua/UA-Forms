@@ -54,6 +54,18 @@ jobs:
       - name: Run WordPress integration tests
         run: npx --yes @wordpress/env run cli wp eval-file wp-content/plugins/ua-forms/tests/smoke.php
 
+      - name: Install Playwright for release acceptance tests
+        run: npm install --no-save playwright
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Ensure admin credentials for browser tests
+        run: npx --yes @wordpress/env run cli wp user update admin --user_pass=password --role=administrator
+
+      - name: Run builder browser acceptance tests
+        run: node tests/e2e.mjs
+
       - name: Stop WordPress integration environment
         if: always()
         run: npx --yes @wordpress/env stop || true
