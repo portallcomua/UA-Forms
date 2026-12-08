@@ -117,6 +117,9 @@ jobs:
           echo "=== Pro package ==="
           unzip -l ua-forms-pro.zip
 
+      - name: Package marketing assets
+        run: zip -qr ua-forms-marketing-assets.zip marketing-assets
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -128,6 +131,7 @@ jobs:
           files: |
             ua-forms-pro.zip
             ua-forms.zip
+            ua-forms-marketing-assets.zip
 
       - name: Update Pro updater manifest on main
         env:
