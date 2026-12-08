@@ -196,10 +196,13 @@ $(document).on('change','#uaf-sub-source',function(){
 function saveForm(){
  const $button=$('#uaf-save');$button.prop('disabled',true);$('#uaf-status').text(tr('Saving…','Збереження…'));
  syncDom();
- return $.post(UAFAdmin.ajax,{action:'uaf_save',nonce:UAFAdmin.nonce,id:window.UAFFormId||0,title:$('#uaf-title').val(),schema:JSON.stringify(schema),settings:JSON.stringify(settings),columns:1}).then(r=>{
-  if(!r.success)throw new Error(r.data?.message||tr('Could not save form.','Не вдалося зберегти форму.'));
+ const editingTemplate=!!window.UAFTemplateEdit;
+ const payload={action:editingTemplate?'uaf_template_update':'uaf_save',nonce:UAFAdmin.nonce,id:window.UAFFormId||0,template_id:window.UAFTemplateId||0,title:$('#uaf-title').val(),schema:JSON.stringify(schema),settings:JSON.stringify(settings),columns:1};
+ return $.post(UAFAdmin.ajax,payload).then(r=>{
+  if(!r.success)throw new Error(r.data?.message||tr('Could not save.','Не вдалося зберегти.'));
+  if(editingTemplate){$('#uaf-status').text(tr('Template saved','Шаблон збережено'));return r;}
   window.UAFFormId=r.data.id;$('#uaf-shortcode').text(r.data.shortcode);$('#uaf-status').text(tr('Saved','Збережено'));
-  const url=new URL(window.location.href);url.searchParams.set('form',r.data.id);history.replaceState({},'',url.toString());
+  const url=new URL(window.location.href);url.searchParams.set('form',r.data.id);url.searchParams.delete('use_template');history.replaceState({},'',url.toString());
   let $row=$('#uaf-forms-list').find('tr[data-form-id="'+r.data.id+'"]');
   if(!$row.length){$row=$('<tr data-form-id="'+r.data.id+'"><td class="uaf-list-name"></td><td><code class="uaf-list-shortcode"></code></td><td><a class="uaf-list-edit"></a></td></tr>');$('#uaf-forms-list').prepend($row);}
   $row.find('.uaf-list-name').text($('#uaf-title').val());$row.find('.uaf-list-shortcode').text(r.data.shortcode);$row.find('.uaf-list-edit').attr('href',url.toString()).text(tr('Edit','Редагувати'));
