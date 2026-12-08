@@ -69,6 +69,8 @@ if (fs.existsSync(path.join(root, 'languages'))) {
 if (fs.existsSync(path.join(root, 'includes'))) {
   fs.cpSync(path.join(root, 'includes'), path.join(output, 'includes'), { recursive: true });
 }
+// Copy the sanitized admin module after the directory copy so the original Pro file cannot overwrite it.
+write(path.join(output, 'includes', 'class-uaf-admin.php'), adminPhp);
 fs.rmSync(path.join(output, 'includes', 'class-uaf-github-updater.php'), { force: true });
 fs.rmSync(path.join(output, 'includes', 'class-uaf-paybox.php'), { force: true });
 
