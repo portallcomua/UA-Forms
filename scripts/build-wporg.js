@@ -41,17 +41,13 @@ php = replaceRequired(
   '',
   'Pay Box service registration methods'
 );
-php = php.replace("'isPro'=>$this->is_pro()", "'isPro'=>false");
-php = replaceRequired(
-  php,
-  / public function check_updates\\(\\)\\{[\\s\\S]*?(?= public function refresh_projects\\(\\))/,
-  '',
-  'GitHub update-check handler'
-);
-php = php.replace(
-  /  <\\?php if\\(class_exists\\('UAF_GitHub_Updater'\\)\\): \\?>[\\s\\S]*?<\\?php endif; \\?>/,
-  ''
-);
+const checkStart = php.indexOf(' public function check_updates(){');
+const checkEnd = php.indexOf(' public function refresh_projects(){', checkStart);
+if (checkStart < 0 || checkEnd < 0) fail('could not remove the private GitHub update-check handler');
+php = php.slice(0, checkStart) + php.slice(checkEnd);
+php = php.split(String.fromCharCode(10)).filter(line =>
+  !line.includes("if(class_exists('UAF_GitHub_Updater')):")
+).join(String.fromCharCode(10));
 php = replaceRequired(
   php,
   / private function get_price\(\)\{[\s\S]*?(?=\n\})/,
