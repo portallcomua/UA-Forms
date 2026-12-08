@@ -85,7 +85,7 @@ try {
   await page.waitForTimeout(500);
   await page.goto('http://localhost:8888/wp-admin/admin.php?page=uaf-templates');
   await page.locator('.uaf-template-card').filter({ hasText: 'UA Forms E2E Template' }).waitFor();
-  if (await page.locator('.uaf-template-preview').count() < 8) {
+  if (await page.locator('.uaf-template-card-preview').count() < 8) {
     throw new Error('Built-in and custom templates do not all have visual previews.');
   }
 
