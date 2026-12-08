@@ -447,25 +447,36 @@ final class UAF_Subscriptions {
 
         $subscribers_table = $wpdb->prefix . 'uaf_subscribers';
         $queue_table = $wpdb->prefix . 'uaf_digest_queue';
-        $subscribers = $wpdb->get_results($wpdb->prepare(
-            "SELECT id, term_ids FROM {$subscribers_table} WHERE status = 'active' AND post_type = %s AND last_sent_post_id <> %d ORDER BY id ASC",
-            $post->post_type,
-            $post_id
-        ));
-
-        foreach ((array) $subscribers as $subscriber) {
-            $selected_terms = json_decode((string) $subscriber->term_ids, true);
-            $selected_terms = is_array($selected_terms) ? array_map('intval', $selected_terms) : array();
-            if ($selected_terms && !array_intersect($selected_terms, $post_terms)) {
-                continue;
-            }
-            $wpdb->query($wpdb->prepare(
-                "INSERT IGNORE INTO {$queue_table} (post_id, subscriber_id, status, attempts, created_at) VALUES (%d, %d, 'pending', 0, %s)",
+        $last_subscriber_id = 0;
+        do {
+            $subscribers = $wpdb->get_results($wpdb->prepare(
+                "SELECT id, term_ids FROM {$subscribers_table}
+                 WHERE status = 'active' AND post_type = %s AND last_sent_post_id <> %d AND id > %d
+                 ORDER BY id ASC LIMIT 200",
+                $post->post_type,
                 $post_id,
-                (int) $subscriber->id,
-                current_time('mysql')
+                $last_subscriber_id
             ));
-        }
+
+            foreach ((array) $subscribers as $subscriber) {
+                $selected_terms = json_decode((string) $subscriber->term_ids, true);
+                $selected_terms = is_array($selected_terms) ? array_map('intval', $selected_terms) : array();
+                if ($selected_terms && !array_intersect($selected_terms, $post_terms)) {
+                    continue;
+                }
+                $wpdb->query($wpdb->prepare(
+                    "INSERT IGNORE INTO {$queue_table} (post_id, subscriber_id, status, attempts, created_at) VALUES (%d, %d, 'pending', 0, %s)",
+                    $post_id,
+                    (int) $subscriber->id,
+                    current_time('mysql')
+                ));
+            }
+
+            if ($subscribers) {
+                $last_subscriber = end($subscribers);
+                $last_subscriber_id = (int) $last_subscriber->id;
+            }
+        } while (count((array) $subscribers) === 200);
 
         $pending = (int) $wpdb->get_var($wpdb->prepare(
             "SELECT COUNT(*) FROM {$queue_table} WHERE post_id = %d AND status = 'pending' AND attempts < 3",
