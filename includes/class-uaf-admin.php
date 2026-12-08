@@ -177,7 +177,7 @@ final class UA_Forms {
 		return is_array( $v ) ? $v : array();
 	}
 	private function raw_schema( $id ) {
-		$v = get_post_meta( $id, '_uaf_schema', true );
+		$v       = get_post_meta( $id, '_uaf_schema', true );
 		$columns = absint( get_post_meta( $id, '_uaf_columns', true ) );
 		if ( ! $columns ) {
 			$columns = 2;

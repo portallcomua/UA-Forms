@@ -128,20 +128,26 @@ final class UAF_Mailer {
 		}
 		$htaccess = trailingslashit( $directory ) . '.htaccess';
 		if ( ! file_exists( $htaccess ) ) {
-			file_put_contents( $htaccess, "Options -Indexes
+			file_put_contents(
+				$htaccess,
+				'Options -Indexes
 <IfModule mod_authz_core.c>
 Require all denied
 </IfModule>
 <IfModule !mod_authz_core.c>
 Deny from all
 </IfModule>
-" );
+'
+			);
 		}
 		$index = trailingslashit( $directory ) . 'index.php';
 		if ( ! file_exists( $index ) ) {
-			file_put_contents( $index, "<?php
+			file_put_contents(
+				$index,
+				'<?php
 // Silence is golden.
-" );
+'
+			);
 		}
 
 		$random_name = wp_generate_password( 16, false, false ) . '-' . $original_name;

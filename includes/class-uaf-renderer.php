@@ -26,7 +26,7 @@ final class UAF_Renderer {
 		if ( ! $columns ) {
 			$columns = 2;
 		}
-		$schema     = UAF_Schema::normalize( $raw_schema, $columns );
+		$schema = UAF_Schema::normalize( $raw_schema, $columns );
 		if ( empty( $schema['blocks'] ) ) {
 			return '';
 		}

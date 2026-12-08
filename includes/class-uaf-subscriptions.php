@@ -658,7 +658,7 @@ final class UAF_Subscriptions {
 		if ( $rows ) {
 			$title   = get_the_title( $post_id );
 			$content = $post->post_excerpt ? $post->post_excerpt : $post->post_content;
-		$excerpt = wp_trim_words( wp_strip_all_tags( strip_shortcodes( $content ) ), 45, '…' );
+			$excerpt = wp_trim_words( wp_strip_all_tags( strip_shortcodes( $content ) ), 45, '…' );
 			$price   = '';
 			if ( $post->post_type === 'product' && function_exists( 'wc_get_product' ) ) {
 				$product = wc_get_product( $post_id );
