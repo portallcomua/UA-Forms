@@ -23,7 +23,7 @@ final class UAF_Mailer {
 
         return array(
             'email' => sanitize_email($settings['email'] ?? ''),
-            'subject' => sanitize_text_field($settings['subject'] ?? 'New message from {form_title}'),
+            'subject' => sanitize_text_field($settings['subject'] ?? uaf_t('Нове повідомлення з форми «{form_title}»', 'New message from "{form_title}"')),
             'submit_label' => sanitize_text_field($settings['submit_label'] ?? ''),
             'success_message' => sanitize_text_field($settings['success_message'] ?? ''),
             'subscription' => array(
@@ -53,7 +53,7 @@ final class UAF_Mailer {
             $settings['email'] = $global_email;
         }
         if ($settings['subject'] === '') {
-            $settings['subject'] = 'New message from {form_title}';
+            $settings['subject'] = uaf_t('Нове повідомлення з форми «{form_title}»', 'New message from "{form_title}"');
         }
         if ($settings['success_message'] === '') {
             $settings['success_message'] = uaf_t(
