@@ -154,3 +154,8 @@ final class UAF_Widget extends WP_Widget {
 		return array( 'form_id' => absint( $new_instance['form_id'] ?? 0 ) );
 	}
 }
+
+// Preserve the former widget class name for existing integrations.
+if ( ! class_exists( 'UA_Forms_Widget', false ) ) {
+	class_alias( 'UAF_Widget', 'UA_Forms_Widget' );
+}
