@@ -72,6 +72,14 @@ if (fs.existsSync(path.join(root, 'includes'))) {
 fs.rmSync(path.join(output, 'includes', 'class-uaf-github-updater.php'), { force: true });
 fs.rmSync(path.join(output, 'includes', 'class-uaf-paybox.php'), { force: true });
 
+for (const file of fs.readdirSync(path.join(output, 'includes'))) {
+  if (!file.endsWith('.php')) continue;
+  const source = read(path.join(output, 'includes', file));
+  if (/upb_|UAF_PayBox|UAF_GitHub_Updater|class-uaf-github-updater|allowed_install|uaf_free_site/.test(source)) {
+    fail('Pro-only payment or updater code remained in includes/' + file);
+  }
+}
+
 const requiredFiles = [
   'ua-forms.php',
   'readme.txt',
