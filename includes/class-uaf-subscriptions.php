@@ -13,7 +13,7 @@ final class UAF_Subscriptions {
      * Register subscription lifecycle hooks and ensure the table exists.
      */
     public static function boot() {
-        add_action('init', array(__CLASS__, 'maybe_install'), 2);
+        add_action('init', array(__CLASS__, 'maybe_install'), 15);
         add_action('init', array(__CLASS__, 'handle_actions'), 20);
         add_action('transition_post_status', array(__CLASS__, 'queue_new_content'), 10, 3);
         add_action('uaf_prepare_digest', array(__CLASS__, 'prepare_digest'), 10, 1);
