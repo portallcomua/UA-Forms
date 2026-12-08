@@ -108,9 +108,26 @@ function render(){
 function initSortables(){
  $('#uaf-fields').sortable({items:'>.uaf-block',handle:'.uaf-block-handle',cancel:'.uaf-block-header input,.uaf-block-header select,.uaf-cell-canvas,.uaf-field-card',update:syncDom});
  $('.uaf-cell-canvas').sortable({connectWith:'.uaf-cell-canvas',items:'>.uaf-field-card',handle:'.uaf-field-handle',placeholder:'uaf-sort-placeholder',update:function(){syncDom();renderProperties();}});
- $('.uaf-palette-item').draggable({cancel:false,helper:'clone',appendTo:'body',zIndex:100000,revert:'invalid',distance:5});
- $('.uaf-cell-canvas').droppable({accept:'.uaf-palette-item',greedy:true,drop:function(e,ui){const blockId=$(this).closest('.uaf-block').data('block-id');addField(ui.draggable.data('type'),blockId,Number($(this).data('cell')));}});
+ $('.uaf-palette-item').attr('draggable','true');
 }
+$(document).on('dragstart','.uaf-palette-item',function(e){
+ const transfer=e.originalEvent&&e.originalEvent.dataTransfer;
+ if(!transfer)return;
+ transfer.setData('text/plain',String($(this).data('type')||''));
+ transfer.effectAllowed='copy';
+});
+$(document).on('dragover','.uaf-cell-canvas',function(e){
+ e.preventDefault();
+ if(e.originalEvent&&e.originalEvent.dataTransfer)e.originalEvent.dataTransfer.dropEffect='copy';
+});
+$(document).on('drop','.uaf-cell-canvas',function(e){
+ e.preventDefault();
+ const transfer=e.originalEvent&&e.originalEvent.dataTransfer;
+ const type=transfer?transfer.getData('text/plain'):'';
+ if(!type||!fieldLabels[type])return;
+ const blockId=$(this).closest('.uaf-block').data('block-id');
+ addField(type,blockId,Number($(this).data('cell')));
+});
 function renderProperties(){
  const f=fieldByKey(selectedField),$p=$('#uaf-properties').empty();
  if(!f){$p.html('<p>'+tr('Select a field to edit it.','Оберіть поле для редагування.')+'</p>');return;}
