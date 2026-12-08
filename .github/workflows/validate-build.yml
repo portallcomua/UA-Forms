@@ -38,7 +38,7 @@ jobs:
           php -l dist/wporg/ua-forms/ua-forms.php
           node --check dist/wporg/ua-forms/assets/admin.js
           node --check dist/wporg/ua-forms/assets/front.js
-          if grep -Eq 'calculate_formula|data-uaf-calculator|data-page-break|upb_register_service|is_pro' dist/wporg/ua-forms/ua-forms.php; then echo "Pro-only code detected in Free archive"; exit 1; fi
+          if grep -Eq 'upb_register_service|upb_check_user_premium|UAPM\\PayBox|class-uaf-github-updater|allowed_install|uaf_free_site' dist/wporg/ua-forms/ua-forms.php; then echo "Pro-only code detected in Free archive"; exit 1; fi
           (cd dist/pro && zip -qr ../../ua-forms-pro-$VERSION.zip ua-forms)
           (cd dist/wporg && zip -qr ../../ua-forms-$VERSION.zip ua-forms)
           unzip -t ua-forms-pro-$VERSION.zip
