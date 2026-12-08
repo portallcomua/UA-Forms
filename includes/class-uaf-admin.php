@@ -93,7 +93,45 @@ final class UA_Forms {
   <?php if($id||$template_post): foreach(UAF_Integrations::check_dependencies(array('schema'=>$id?$this->raw_schema($id):$initial_schema,'settings'=>$id?get_post_meta($id,'_uaf_form_settings',true):get_post_meta($template_id,'_uaf_form_settings',true))) as $dependency): ?><div class="notice notice-warning"><p><?php echo esc_html($dependency['message']); ?> <a href="<?php echo esc_url($dependency['install_url']); ?>"><?php echo esc_html($this->message('Install / connect','Встановити / підключити')); ?></a> · <a href="<?php echo esc_url($dependency['url']); ?>" target="_blank" rel="noopener"><?php echo esc_html($this->message('Details','Детальніше')); ?></a></p></div><?php endforeach; endif; ?>
   <div id="uaf-builder-dependencies"></div><div class="uaf-toolbar"><label><?php echo esc_html($this->message('Form name','Назва форми')); ?> <input id="uaf-title" value="<?php echo esc_attr($post?$post->post_title:$this->message('New form','Нова форма')); ?>"></label><button class="button button-primary" id="uaf-save"><?php echo esc_html($is_template_edit?$this->message('Save template','Зберегти шаблон'):$this->message('Save form','Зберегти форму')); ?></button><?php if(!$is_template_edit): ?><button class="button" id="uaf-preview"><?php echo esc_html($this->message('Preview','Попередній перегляд')); ?></button><button class="button" id="uaf-save-template"><?php echo esc_html($this->message('Save as template','Зберегти як шаблон')); ?></button><?php endif; ?><span id="uaf-status" role="status"></span></div>
   <div class="uaf-builder"><aside class="uaf-panel"><h2><?php echo esc_html($this->message('Fields','Поля')); ?></h2><p><?php echo esc_html($this->message('Click a field or drag it to the form. The ? icon explains each field.','Додавайте поля натисканням або перетягуванням. Іконка ? пояснює призначення поля.')); ?></p><div id="uaf-palette">
-  <?php $palette_hints=['heading'=>uaf_t('Заголовок секції без поля введення.','Section title; no visitor input.'),'divider'=>uaf_t('Горизонтальний роздільник між частинами форми.','Horizontal separator between form sections.'),'subscription'=>uaf_t('Email-підписка з підтвердженням та вибором джерела контенту.','Email subscription with confirmation and a selected content source.'),'project_select'=>uaf_t('Список активних проєктів із підключеного UA Project Manager.','Active projects from the connected UA Project Manager.'),'pagebreak'=>uaf_t('Починає наступний крок багатосторінкової форми.','Starts the next step of a multi-page form.'),'image_display'=>uaf_t('Показує зображення з медіатеки WordPress.','Displays an image from the WordPress Media Library.')]; foreach(['text'=>uaf_t('Текст','Text'),'textarea'=>uaf_t('Багаторядковий текст','Text area'),'email'=>'Email','phone'=>uaf_t('Телефон','Phone'),'number'=>uaf_t('Число','Number'),'url'=>uaf_t('Вебсайт','Website'),'project_select'=>uaf_t('Проєкт','Project'),'radio'=>uaf_t('Перемикачі','Radio buttons'),'checkbox'=>uaf_t('Прапорці','Checkboxes'),'select'=>uaf_t('Випадаючий список','Dropdown'),'date'=>uaf_t('Дата','Date'),'file'=>uaf_t('Файл','File upload'),'image'=>uaf_t('Зображення','Image upload'),'editor'=>uaf_t('Форматований текст','Rich text'),'image_display'=>uaf_t('Зображення з медіатеки','Media Library image'),'viber'=>'Viber','telegram'=>'Telegram','heading'=>uaf_t('Заголовок','Heading'),'paragraph'=>uaf_t('Текстовий блок','Text block'),'divider'=>uaf_t('Розділювач','Divider'),'pagebreak'=>uaf_t('Розрив сторінки','Page break'),'calculator'=>uaf_t('Калькулятор','Calculator'),'subscription'=>uaf_t('Підписка','Subscription')] as $k=>$v):?><button class="uaf-palette-item" data-type="<?php echo esc_attr($k); ?>" type="button"><span><?php echo esc_html($v); ?></span><span class="uaf-palette-help" title="<?php echo esc_attr($palette_hints[$k]??uaf_t('Додає це поле до форми.','Adds this field to the form.')); ?>" aria-label="<?php echo esc_attr(uaf_t('Підказка','Help')); ?>">?</span></button><?php endforeach;?>
+  <?php
+  $palette_hints = array(
+   'heading' => uaf_t('Заголовок секції без поля введення.', 'Section title; no visitor input.'),
+   'divider' => uaf_t('Горизонтальний роздільник між частинами форми.', 'Horizontal separator between form sections.'),
+   'subscription' => uaf_t('Email-підписка з підтвердженням та вибором джерела контенту.', 'Email subscription with confirmation and a selected content source.'),
+   'project_select' => uaf_t('Список активних проєктів із підключеного UA Project Manager.', 'Active projects from the connected UA Project Manager.'),
+   'pagebreak' => uaf_t('Починає наступний крок багатосторінкової форми.', 'Starts the next step of a multi-page form.'),
+   'image_display' => uaf_t('Показує зображення з медіатеки WordPress.', 'Displays an image from the WordPress Media Library.'),
+   'calculator' => uaf_t('Обчислює значення за формулою. Доступно у PRO.', 'Calculates a value from a formula. Available in Pro.')
+  );
+  $palette_fields = array(
+   'text' => uaf_t('Текст', 'Text'),
+   'textarea' => uaf_t('Багаторядковий текст', 'Text area'),
+   'email' => 'Email',
+   'phone' => uaf_t('Телефон', 'Phone'),
+   'number' => uaf_t('Число', 'Number'),
+   'url' => uaf_t('Вебсайт', 'Website'),
+   'project_select' => uaf_t('Проєкт', 'Project'),
+   'radio' => uaf_t('Перемикачі', 'Radio buttons'),
+   'checkbox' => uaf_t('Прапорці', 'Checkboxes'),
+   'select' => uaf_t('Випадаючий список', 'Dropdown'),
+   'date' => uaf_t('Дата', 'Date'),
+   'file' => uaf_t('Файл', 'File upload'),
+   'image' => uaf_t('Зображення', 'Image upload'),
+   'editor' => uaf_t('Форматований текст', 'Rich text'),
+   'image_display' => uaf_t('Зображення з медіатеки', 'Media Library image'),
+   'viber' => 'Viber',
+   'telegram' => 'Telegram',
+   'heading' => uaf_t('Заголовок', 'Heading'),
+   'paragraph' => uaf_t('Текстовий блок', 'Text block'),
+   'divider' => uaf_t('Розділювач', 'Divider'),
+   'pagebreak' => uaf_t('Розрив сторінки', 'Page break')
+  );
+  if (class_exists('UAF_PayBox') && UAF_PayBox::is_premium()) {
+   $palette_fields['calculator'] = uaf_t('Калькулятор PRO', 'Pro calculator');
+  }
+  $palette_fields['subscription'] = uaf_t('Підписка', 'Subscription');
+  foreach ($palette_fields as $k => $v) :
+  ?><button class="uaf-palette-item" data-type="<?php echo esc_attr($k); ?>" type="button"><span><?php echo esc_html($v); ?></span><span class="uaf-palette-help" title="<?php echo esc_attr($palette_hints[$k] ?? uaf_t('Додає це поле до форми.', 'Adds this field to the form.')); ?>" aria-label="<?php echo esc_attr(uaf_t('Підказка', 'Help')); ?>">?</span></button><?php endforeach; ?>
   </div><h3><?php echo esc_html($this->message('Templates','Шаблони')); ?></h3><div class="uaf-template-gallery"><?php foreach($templates as $t):$ts=$this->schema($t->ID);$raw_ts=$this->raw_schema($t->ID);?><button type="button" class="uaf-template-preview" data-title="<?php echo esc_attr($t->post_title);?>" data-schema="<?php echo esc_attr(wp_json_encode($raw_ts));?>" data-settings="<?php echo esc_attr(wp_json_encode(UAF_Mailer::sanitize_settings(get_post_meta($t->ID,'_uaf_form_settings',true))));?>"><span class="uaf-template-thumb"><?php foreach(array_slice($ts,0,5) as $tf):$ft=$tf['type']??'text';if($ft==='heading'):?><b class="uaf-thumb-heading"><?php echo esc_html($tf['label']??uaf_t('Заголовок','Heading'));?></b><?php elseif($ft==='paragraph'):?><small class="uaf-thumb-paragraph"><?php echo esc_html(wp_trim_words($tf['label']??uaf_t('Текст','Text'),5));?></small><?php elseif($ft==='divider'):?><hr class="uaf-thumb-divider"><?php else:?><span class="uaf-thumb-field"><small><?php echo esc_html($tf['label']??uaf_t('Поле','Field'));?></small><i class="uaf-thumb-control"></i></span><?php endif;endforeach;?></span><strong><?php echo esc_html($t->post_title);?></strong><small><?php echo esc_html(count($ts).' '.$this->message('fields','полів'));?></small></button><?php endforeach;?></div></aside>
   <main class="uaf-panel"><div class="uaf-canvas-head"><b><?php echo esc_html($this->message('Form layout','Макет форми')); ?></b><button type="button" class="button" id="uaf-add-block">+ <?php echo esc_html($this->message('Add block','Додати блок')); ?></button></div><div id="uaf-fields" class="uaf-fields"></div></main>
   <aside class="uaf-panel"><h2><?php echo esc_html($this->message('Field properties','Властивості поля')); ?></h2><div id="uaf-properties"><p><?php echo esc_html($this->message('Select a field to edit it.','Оберіть поле для редагування.')); ?></p></div><hr><h2><?php echo esc_html($this->message('Form settings','Налаштування форми')); ?></h2><div id="uaf-form-settings"></div><hr><p><b><?php echo esc_html($this->message('Embed','Вставлення')); ?></b></p><code id="uaf-shortcode"><?php echo $id?'[ua_form id="'.$id.'"]':esc_html($this->message('Save the form first','Спочатку збережіть форму'));?></code> <button type="button" class="button uaf-copy-shortcode" data-copy-shortcode="<?php echo esc_attr($id?'[ua_form id="'.$id.'"]':''); ?>"><?php echo esc_html($this->message('Copy','Копіювати')); ?></button></aside></div>
