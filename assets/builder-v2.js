@@ -103,7 +103,7 @@ function renderProperties(){
  const block=schema.blocks.find(b=>b.fields.some(x=>x.key===f.key));
  const staticField=['heading','paragraph','divider','pagebreak'].includes(f.type);
  let h='<p class="uaf-property-hint">'+esc(help[f.type]||'')+'</p>';
- h+='<label>'+tr('Field label / text','Назва поля / текст')+'<input id="uaf-prop-label" value="'+esc(f.label)+'"></label>';
+ h+='<label>'+tr('Field label / text','Назва поля / текст')+(f.type==='paragraph'?'<textarea id="uaf-prop-label">'+esc(f.label)+'</textarea>':'<input id="uaf-prop-label" value="'+esc(f.label)+'">')+'</label>';
  h+='<label>'+tr('Field key','Ключ поля')+'<input id="uaf-prop-key" value="'+esc(f.key)+'" pattern="[a-zA-Z0-9_]+"></label>';
  if(!staticField){
   h+='<label>'+tr('Placeholder','Плейсхолдер')+'<input id="uaf-prop-placeholder" value="'+esc(f.placeholder||'')+'"></label>';
@@ -119,7 +119,8 @@ function renderProperties(){
  if(f.type==='select')h+='<label><input id="uaf-prop-multiple" type="checkbox" '+(f.multiple?'checked':'')+'> '+tr('Allow multiple selection','Дозволити множинний вибір')+'</label>';
  if(['number','calculator'].includes(f.type))h+='<label>'+tr('Minimum','Мінімум')+'<input id="uaf-prop-min" type="number" value="'+(f.min??0)+'"></label><label>'+tr('Maximum','Максимум')+'<input id="uaf-prop-max" type="number" value="'+(f.max??100000)+'"></label><label>'+tr('Step','Крок')+'<input id="uaf-prop-step" type="number" value="'+(f.step??1)+'"></label>';
  if(f.type==='date')h+='<label>'+tr('Minimum date','Мінімальна дата')+'<input id="uaf-prop-min" type="date" value="'+esc(f.min||'')+'"></label><label>'+tr('Maximum date','Максимальна дата')+'<input id="uaf-prop-max" type="date" value="'+esc(f.max||'')+'"></label>';
- if(f.type==='file'||f.type==='image')h+='<label>'+tr('Maximum file size (MB)','Максимальний розмір файлу (МБ)')+'<input id="uaf-prop-file-size" type="number" min="1" max="20" value="'+(f.file_max_mb||5)+'"></label>';
+ if(f.type==='file'||f.type==='image'){h+='<label>'+tr('Maximum file size (MB)','Максимальний розмір файлу (МБ)')+'<input id="uaf-prop-file-size" type="number" min="1" max="20" value="'+(f.file_max_mb||5)+'"></label>';if(f.type==='file')h+='<label>'+tr('Allowed extensions (comma-separated)','Дозволені розширення через кому')+'<input id="uaf-prop-extensions" value="'+esc((f.allowed_extensions||[]).join(', '))+'"></label>';}
+ if(f.type==='editor')h+='<label><input id="uaf-prop-teeny" type="checkbox" '+(f.editor_teeny?'checked':'')+'> '+tr('Use compact editor toolbar','Компактна панель редактора')+'</label>';
  if(f.type==='image_display')h+='<button type="button" class="button" id="uaf-image-select">'+tr('Choose image from Media Library','Вибрати зображення з медіатеки')+'</button><input id="uaf-prop-image-url" readonly value="'+esc(f.image_url||'')+'">';
  if(f.type==='calculator')h+='<label>'+tr('Formula','Формула')+'<input id="uaf-prop-formula" value="'+esc(f.formula||'')+'"></label>';
  $p.html(h);
@@ -134,10 +135,12 @@ function renderProperties(){
   if(id==='uaf-prop-mask')f.mask=el.value;
   if(id==='uaf-prop-options')f.options=el.value.split('\\n').map(x=>x.trim()).filter(Boolean);
   if(id==='uaf-prop-multiple')f.multiple=el.checked;
+  if(id==='uaf-prop-teeny')f.editor_teeny=el.checked;
   if(id==='uaf-prop-min')f.min=el.value;
   if(id==='uaf-prop-max')f.max=el.value;
   if(id==='uaf-prop-step')f.step=el.value;
   if(id==='uaf-prop-file-size')f.file_max_mb=Math.max(1,Math.min(20,Number(el.value)||5));
+  if(id==='uaf-prop-extensions')f.allowed_extensions=el.value.split(',').map(x=>x.trim().toLowerCase().replace(/[^a-z0-9]/g,'')).filter(Boolean);
   if(id==='uaf-prop-formula')f.formula=el.value;
   if(id==='uaf-prop-image-url')f.image_url=el.value;
 }
@@ -146,6 +149,7 @@ $p.find('input:not([type=checkbox]):not([id=uaf-prop-key]),textarea').on('input'
   if(this.id==='uaf-prop-label')$('.uaf-field-card[data-field-key="'+f.key+'"] .uaf-field-name').text(f.label);
 });
 $p.find('input[type=checkbox],select').on('change',function(){updateProperty(this);render();});
+ $p.find('#uaf-prop-extensions').on('input',function(){updateProperty(this);});
 $p.find('textarea').on('change',function(){updateProperty(this);});
 $p.find('#uaf-prop-key').on('change',function(){
   const key=this.value.toLowerCase().replace(/[^a-z0-9_]/g,'_');
