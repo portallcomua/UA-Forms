@@ -189,6 +189,11 @@ final class UA_Forms {
   foreach((array)($_POST['submission_ids']??array()) as $id){$id=absint($id);$post=get_post($id);if($post&&$post->post_type===self::SUBMISSION){UAF_Mailer::delete_submission_files($id);wp_delete_post($id,true);}}
   wp_safe_redirect(admin_url('admin.php?page=uaf-submissions&deleted=1'));exit;
  }
+ private static function csv_safe_value($value){
+  $value=(string)$value;
+  if(preg_match('/^\\s*[=+\\-@]/u',$value))$value="'".$value;
+  return $value;
+ }
  public function export_submissions(){
   if(!current_user_can('manage_options'))wp_die(esc_html(uaf_t('Недостатньо прав.', 'You do not have permission to perform this action.')), '', array('response' => 403));
   check_admin_referer('uaf_export_submissions');
@@ -199,7 +204,7 @@ final class UA_Forms {
   foreach($items as $item){$data=get_post_meta($item->ID,'_uaf_data',true);$data=is_array($data)?$data:array();$columns=array_unique(array_merge($columns,array_keys($data)));$rows[]=array($item,$data);}
   nocache_headers();header('Content-Type: text/csv; charset=UTF-8');header('Content-Disposition: attachment; filename=ua-forms-submissions-'.gmdate('Y-m-d').'.csv');
   $out=fopen('php://output','w');fwrite($out,"\xEF\xBB\xBF");fputcsv($out,$columns);
-  foreach($rows as $row){$line=array();foreach($columns as $column){if($column==='Date')$line[]=get_the_date('Y-m-d H:i',$row[0]);elseif($column==='Form')$line[]=get_post_meta($row[0]->ID,'_uaf_form_title',true);else{$value=$row[1][$column]??'';$line[]=is_array($value)?implode(', ',$value):(string)$value;}}fputcsv($out,$line);}
+  foreach($rows as $row){$line=array();foreach($columns as $column){if($column==='Date')$value=get_the_date('Y-m-d H:i',$row[0]);elseif($column==='Form')$value=get_post_meta($row[0]->ID,'_uaf_form_title',true);else{$value=$row[1][$column]??'';$value=is_array($value)?implode(', ',$value):(string)$value;}$line[]=self::csv_safe_value($value);}fputcsv($out,$line);}
   fclose($out);exit;
  }
  public function subscribers(){
