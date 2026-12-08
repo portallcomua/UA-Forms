@@ -89,6 +89,23 @@ try {
     throw new Error('Built-in and custom templates do not all have visual previews.');
   }
 
+  const customTemplate = page.locator('.uaf-template-card').filter({ hasText: 'UA Forms E2E Template' });
+  await customTemplate.getByRole('link', { name: 'Edit template' }).click();
+  await page.waitForURL(url => url.searchParams.has('edit_template'));
+  await page.locator('#uaf-title').fill('UA Forms E2E Template Edited');
+  await page.locator('#uaf-save').click();
+  await page.waitForFunction(() => /saved|збережено/i.test(document.querySelector('#uaf-status')?.textContent || ''));
+  await page.goto('http://localhost:8888/wp-admin/admin.php?page=uaf-templates');
+  const editedTemplate = page.locator('.uaf-template-card').filter({ hasText: 'UA Forms E2E Template Edited' });
+  await editedTemplate.waitFor();
+  await editedTemplate.locator('a.button-link-delete').click();
+  await editedTemplate.waitFor({ state: 'detached' });
+
+  const builtinTemplate = page.locator('.uaf-template-card').filter({ hasText: 'Basic contact form' });
+  await builtinTemplate.getByRole('link', { name: 'Use template' }).click();
+  await page.waitForURL(url => url.searchParams.has('use_template'));
+  await page.locator('.uaf-field-card').nth(2).waitFor();
+
   if (pageErrors.length) throw new Error('Browser JavaScript errors: ' + pageErrors.join(' | '));
   console.log('UA Forms builder browser tests passed.');
 } finally {
