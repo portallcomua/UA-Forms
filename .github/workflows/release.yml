@@ -29,7 +29,7 @@ jobs:
             TAG="$(grep -m1 'Version:' ua-forms.php | sed 's/.*Version: *//' | tr -d '[:space:]')"
           fi
           FILE_VERSION="$(grep -m1 'Version:' ua-forms.php | sed 's/.*Version: *//' | tr -d '[:space:]')"
-          CONST_VERSION="$(grep -m1 -E "define[[:space:]]*\\([[:space:]]*'UAF_VERSION'" ua-forms.php | sed -E "s/.*'UAF_VERSION'[[:space:]]*,[[:space:]]*'([^']+)'.*/\\1/")"
+          CONST_VERSION="$(grep -m1 'UAF_VERSION' ua-forms.php | cut -d "'" -f4)"
           if [ "$TAG" != "$FILE_VERSION" ] || [ "$TAG" != "$CONST_VERSION" ]; then
             echo "Tag $TAG must match plugin header ($FILE_VERSION) and UAF_VERSION ($CONST_VERSION)"
             exit 1
