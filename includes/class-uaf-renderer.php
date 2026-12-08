@@ -50,7 +50,8 @@ final class UAF_Renderer {
         $settings = UAF_Mailer::get_form_settings($form_id);
         $captcha_a = wp_rand(1, 9);
         $captcha_b = wp_rand(1, 9);
-        $captcha_payload = $captcha_a . ':' . $captcha_b;
+        $started = time();
+        $captcha_payload = $form_id . ':' . $captcha_a . ':' . $captcha_b . ':' . $started;
         $captcha_token = base64_encode($captcha_payload . '|' . hash_hmac('sha256', $captcha_payload, wp_salt('auth')));
         $has_subscription = self::has_field($schema, 'subscription');
         $submit_label = $settings['submit_label'] ?: ($has_subscription ? uaf_t('Підписатися', 'Subscribe') : uaf_t('Надіслати', 'Send'));
@@ -71,7 +72,7 @@ final class UAF_Renderer {
             <div class="uaf-honeypot" aria-hidden="true"><label>Company<input name="uaf_company" tabindex="-1" autocomplete="off"></label></div>
             <input type="hidden" name="form_id" value="<?php echo esc_attr($form_id); ?>">
             <input type="hidden" name="uaf_nonce" value="<?php echo esc_attr(wp_create_nonce('uaf_submit')); ?>">
-            <input type="hidden" name="uaf_started" value="<?php echo esc_attr(time()); ?>">
+            <input type="hidden" name="uaf_started" value="<?php echo esc_attr($started); ?>">
             <div class="uaf-captcha">
                 <label><?php echo esc_html(uaf_t('Перевірка безпеки:', 'Security check:')); ?>
                     <?php echo (int) $captcha_a; ?> + <?php echo (int) $captcha_b; ?> =
