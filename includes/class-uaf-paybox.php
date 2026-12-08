@@ -262,6 +262,17 @@ final class UAF_PayBox {
         return $data;
     }
 
+    /**
+     * Check whether this site has an active UA Forms Pro entitlement.
+     *
+     * @param bool $refresh Force a fresh Pay Box status request.
+     * @return bool
+     */
+    public static function is_premium($refresh = false) {
+        $status = self::status($refresh);
+        return !is_wp_error($status) && !empty($status['premium']);
+    }
+
     public static function start_privat_payment() {
         if (!current_user_can('manage_options')) {
             wp_die(esc_html(uaf_t('Недостатньо прав.', 'Forbidden.')), 403);
