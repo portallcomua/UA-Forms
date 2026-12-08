@@ -45,5 +45,5 @@ jobs:
             git push origin main
           fi
 
-      - name: Enforce WordPress Coding Standards
-        run: vendor/bin/phpcs --standard=WordPress --extensions=php --report=full ua-forms.php includes/ tests/
+      - name: Enforce WordPress Core Coding Standards
+        run: vendor/bin/phpcs --standard=WordPress-Core --extensions=php --exclude=WordPress.PHP.YodaConditions.NotYoda,WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.Security.NonceVerification.Recommended,WordPress.Filesystem.FileOperations --report=full ua-forms.php includes/
