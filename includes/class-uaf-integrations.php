@@ -55,12 +55,17 @@ final class UAF_Integrations {
         $local_available = class_exists('UAPM_Projects');
 
         if (($mode === 'auto' || $mode === 'local') && $local_available) {
-            $projects = UAPM_Projects::get_all(array(
-                'status' => 'active',
-                'limit' => 200,
-                'orderby' => 'name',
-                'order' => 'ASC',
-            ));
+            try {
+                $projects = UAPM_Projects::get_all(array(
+                    'status' => 'active',
+                    'limit' => 200,
+                    'orderby' => 'name',
+                    'order' => 'ASC',
+                ));
+            } catch (Throwable $error) {
+                return new WP_Error('uaf_uapm_local', uaf_t('Не вдалося отримати локальний список проєктів.', 'Could not retrieve the local project list.'));
+            }
+            if (is_wp_error($projects)) return $projects;
             $normalized = self::normalize_projects($projects);
             set_transient(self::PROJECTS_CACHE, $normalized, 30 * MINUTE_IN_SECONDS);
             return $normalized;
@@ -116,10 +121,12 @@ final class UAF_Integrations {
      * @return array
      */
     private static function normalize_projects($projects) {
+        if ($projects instanceof WP_Query) $projects = $projects->posts;
+        elseif (is_object($projects) && isset($projects->posts) && is_array($projects->posts)) $projects = $projects->posts;
         $normalized = array();
         foreach ((array) $projects as $project) {
-            $id = is_object($project) ? absint($project->id ?? 0) : absint($project['id'] ?? 0);
-            $name = is_object($project) ? (string) ($project->name ?? '') : (string) ($project['name'] ?? '');
+            $id = is_object($project) ? absint($project->id ?? $project->ID ?? 0) : absint($project['id'] ?? $project['ID'] ?? 0);
+            $name = is_object($project) ? (string) ($project->name ?? $project->title ?? $project->post_title ?? '') : (string) ($project['name'] ?? $project['title'] ?? $project['post_title'] ?? '');
             if ($id && $name !== '') {
                 $normalized[] = array('id' => $id, 'name' => sanitize_text_field($name));
             }
