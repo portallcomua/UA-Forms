@@ -226,7 +226,7 @@ final class UA_Forms {
  public function bulk_delete_submissions(){
   if(!current_user_can('manage_options'))wp_die('Forbidden');
   check_admin_referer('uaf_bulk_delete_submissions');
-  foreach((array)($_POST['submission_ids']??array()) as $id){$id=absint($id);$post=get_post($id);if($post&&$post->post_type===self::SUBMISSION)wp_delete_post($id,true);}
+  foreach((array)($_POST['submission_ids']??array()) as $id){$id=absint($id);$post=get_post($id);if($post&&$post->post_type===self::SUBMISSION){UAF_Mailer::delete_submission_files($id);wp_delete_post($id,true);}}
   wp_safe_redirect(admin_url('admin.php?page=uaf-submissions&deleted=1'));exit;
  }
  public function export_submissions(){
