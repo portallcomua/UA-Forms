@@ -85,7 +85,7 @@ final class UAF_Builder {
     public static function load_template() {
         check_ajax_referer('uaf_admin', 'nonce');
         if (!current_user_can('manage_options')) {
-            wp_send_json_error(array('message' => 'Forbidden'), 403);
+            wp_send_json_error(array('message' => uaf_t('Недостатньо прав.', 'Forbidden.')), 403);
         }
         $id = absint($_POST['id'] ?? 0);
         $template = get_post($id);
@@ -105,7 +105,7 @@ final class UAF_Builder {
     public static function update_template() {
         check_ajax_referer('uaf_admin', 'nonce');
         if (!current_user_can('manage_options')) {
-            wp_send_json_error(array('message' => 'Forbidden'), 403);
+            wp_send_json_error(array('message' => uaf_t('Недостатньо прав.', 'Forbidden.')), 403);
         }
         $id = absint($_POST['template_id'] ?? 0);
         $template = get_post($id);
@@ -129,7 +129,7 @@ final class UAF_Builder {
      */
     public static function delete_template() {
         if (!current_user_can('manage_options')) {
-            wp_die('Forbidden');
+            wp_die(esc_html(uaf_t('Недостатньо прав.', 'Forbidden.')), '', array('response' => 403));
         }
         $id = absint($_GET['template_id'] ?? 0);
         check_admin_referer('uaf_delete_template_' . $id);
@@ -147,7 +147,7 @@ final class UAF_Builder {
     public static function check_dependencies() {
         check_ajax_referer('uaf_admin', 'nonce');
         if (!current_user_can('manage_options')) {
-            wp_send_json_error(array('message' => 'Forbidden'), 403);
+            wp_send_json_error(array('message' => uaf_t('Недостатньо прав.', 'Forbidden.')), 403);
         }
         $schema = json_decode(wp_unslash($_POST['schema'] ?? '[]'), true);
         $settings = json_decode(wp_unslash($_POST['settings'] ?? '[]'), true);
@@ -164,7 +164,7 @@ final class UAF_Builder {
     public static function subscription_terms() {
         check_ajax_referer('uaf_admin', 'nonce');
         if (!current_user_can('manage_options')) {
-            wp_send_json_error(array('message' => 'Forbidden'), 403);
+            wp_send_json_error(array('message' => uaf_t('Недостатньо прав.', 'Forbidden.')), 403);
         }
         $post_type = sanitize_key(wp_unslash($_POST['post_type'] ?? 'post'));
         $taxonomies = array('post' => 'category', 'product' => 'product_cat', 'hp_listing' => 'hp_listing_category');
