@@ -2,7 +2,7 @@
 if (!defined('ABSPATH')) { exit; }
 
 final class UA_Forms {
- const FORM='uaf_form'; const TEMPLATE='uaf_template'; const SUBSCRIBER='uaf_subscriber'; const OPT='uaf_settings';
+ const FORM='uaf_form'; const TEMPLATE='uaf_template'; const SUBMISSION='uaf_submission'; const SUBSCRIBER='uaf_subscriber'; const OPT='uaf_settings';
  private static $instance;
  public static function instance(){return self::$instance?:self::$instance=new self();}
  private function __construct(){
