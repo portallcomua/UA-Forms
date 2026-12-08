@@ -1,0 +1,13 @@
+{
+  "name": "portallcomua/ua-forms",
+  "description": "Development tools for UA Forms.",
+  "type": "wordpress-plugin",
+  "require-dev": {
+    "squizlabs/php_codesniffer": "^3.10",
+    "wp-coding-standards/wpcs": "^3.1"
+  },
+  "scripts": {
+    "format:php": "phpcbf --standard=WordPress --extensions=php ua-forms.php includes/ tests/",
+    "lint:php": "phpcs --standard=WordPress --extensions=php --report=summary ua-forms.php includes/ tests/"
+  }
+}
