@@ -43,7 +43,7 @@ jobs:
           const manifest = JSON.parse(fs.readFileSync('update.json', 'utf8'));
           const versionLine = php.split('\n').find(line => line.includes('* Version:'));
           const version = versionLine && versionLine.split(':').pop().trim();
-          const constantMatch = php.match(/define\\(\\s*['\"]UAF_VERSION['\"]\\s*,\\s*['\"]([^'\"]+)['\"]\\s*\\)/);
+          const constantMatch = php.match(/define\(\s*['\"]UAF_VERSION['\"]\s*,\s*['\"]([^'\"]+)['\"]\s*\)/);
           const constant = constantMatch && constantMatch[1];
           const stableLine = readme.split('\n').find(line => line.toLowerCase().startsWith('stable tag:'));
           const stable = stableLine && stableLine.split(':').pop().trim();
