@@ -1,5 +1,5 @@
 (function($){'use strict';
-let fields=Array.isArray(window.UAFInitial)?window.UAFInitial:[],selected=null;
+let fields=Array.isArray(window.UAFInitial)?window.UAFInitial:[],selected=null,formSettings=window.UAFFormSettings||{email:'',subject:'New message from {form_title}',submit_label:'',success_message:'',subscription:{post_type:'post',taxonomy:'category',term_ids:[]}};
 const uk=UAFAdmin.language==='uk',tr=(en,ua)=>uk?ua:en;
 const labels={text:tr('Text','Текст'),textarea:tr('Text area','Багаторядковий текст'),editor:tr('Rich text','Форматований текст'),email:'Email',phone:tr('Phone','Телефон'),number:tr('Number','Число'),url:tr('Website','Вебсайт'),radio:tr('Radio buttons','Перемикачі'),checkbox:tr('Checkboxes','Прапорці'),select:tr('Dropdown list','Випадаючий список'),date:tr('Date','Дата'),file:tr('File upload','Завантаження файлу'),image:tr('Image upload','Завантаження зображення'),image_display:tr('Image block','Блок зображення'),viber:'Viber',telegram:'Telegram',heading:tr('Heading','Заголовок'),paragraph:tr('Text block','Текстовий блок'),divider:tr('Divider','Розділювач'),calculator:tr('Calculator','Калькулятор'),pagebreak:tr('New page','Нова сторінка'),subscription:tr('Email subscription','Підписка на розсилку')};
 const descriptions={
@@ -36,6 +36,7 @@ function render(){
  });
  $c.sortable({items:'.uaf-field-card',handle:'.uaf-drag',update:function(){const order=$(this).children().map(function(){return $(this).data('key')}).get();fields.sort((a,b)=>order.indexOf(a.key)-order.indexOf(b.key));}});
  if($.fn.resizable){$c.children('.uaf-field-card').resizable({handles:'e,s,se',minWidth:90,minHeight:65,stop:function(e,ui){const f=fields.find(x=>x.key===$(this).data('key'));if(f){f.width=Math.max(10,Math.min(100,Math.round(ui.size.width/Math.max(1,$('#uaf-fields').width())*100)));f.height=Math.max(30,Math.min(800,Math.round(ui.size.height)));render();}}});}
+ renderSettings();
 }
 function props(){
  const f=fields.find(x=>x.key===selected),$p=$('#uaf-properties').empty();
@@ -59,6 +60,46 @@ function props(){
   render();
  });
 }
+function renderSettings(){
+ const $box=$('#uaf-form-settings');if(!$box.length)return;
+ formSettings.subscription=formSettings.subscription||{post_type:'post',taxonomy:'category',term_ids:[]};
+ const sub=fields.some(f=>f.type==='subscription');
+ let h='<label>'+tr('Recipient email','Email отримувача')+'<input id="uaf-setting-email" type="email" value="'+esc(formSettings.email||'')+'" placeholder="'+tr('Use global default','За замовчуванням — глобальний email')+'"></label>';
+ h+='<label>'+tr('Email subject','Тема листа')+'<input id="uaf-setting-subject" value="'+esc(formSettings.subject||'New message from {form_title}')+'"></label><small>{form_title}, {project}, {name}, {email}</small>';
+ h+='<label>'+tr('Submit button text','Текст кнопки відправки')+'<input id="uaf-setting-submit" value="'+esc(formSettings.submit_label||'')+'" placeholder="'+tr('Send','Надіслати')+'"></label>';
+ h+='<label>'+tr('Success message','Повідомлення після відправки')+'<textarea id="uaf-setting-success">'+esc(formSettings.success_message||'')+'</textarea></label>';
+ if(sub){
+  const source=formSettings.subscription.post_type||'post';
+  h+='<hr><h3>'+tr('Subscription source','Джерело підписки')+'</h3><label><select id="uaf-sub-source"><option value="post" '+(source==='post'?'selected':'')+'>WordPress — '+tr('posts','записи')+'</option><option value="product" '+(source==='product'?'selected':'')+'>WooCommerce — '+tr('products','товари')+'</option><option value="hp_listing" '+(source==='hp_listing'?'selected':'')+'>HivePress — '+tr('listings','оголошення')+'</option></select></label><div id="uaf-sub-terms"><small>'+tr('Loading categories…','Завантаження категорій…')+'</small></div>';
+ }
+ $box.html(h);
+ $box.find('input,textarea').on('input change',function(){
+  if(this.id==='uaf-setting-email')formSettings.email=this.value;
+  if(this.id==='uaf-setting-subject')formSettings.subject=this.value;
+  if(this.id==='uaf-setting-submit')formSettings.submit_label=this.value;
+  if(this.id==='uaf-setting-success')formSettings.success_message=this.value;
+ });
+ if(sub)loadSubscriptionTerms();
+}
+function loadSubscriptionTerms(){
+ const source=formSettings.subscription.post_type||'post';
+ $.post(UAFAdmin.ajax,{action:'uaf_subscription_terms',nonce:UAFAdmin.nonce,post_type:source}).done(r=>{
+  if(!r.success){$('#uaf-sub-terms').html('<small>'+esc(r.data?.message||tr('Could not load categories.','Не вдалося завантажити категорії.'))+'</small>');return;}
+  formSettings.subscription.taxonomy=r.data.taxonomy;
+  const selected=(formSettings.subscription.term_ids||[]).map(Number);
+  let html='<label><input type="checkbox" id="uaf-sub-all" '+(selected.length?'':'checked')+'> '+tr('All categories','Усі категорії')+'</label>';
+  if(r.data.terms.length){html+='<div class="uaf-sub-term-list">';r.data.terms.forEach(term=>{html+='<label><input type="checkbox" class="uaf-sub-term" value="'+term.id+'" '+(selected.includes(Number(term.id))?'checked':'')+'> '+esc(term.name)+'</label>';});html+='</div>';}
+  else html+='<small>'+tr('No categories found for this source.','Для цього джерела категорій не знайдено.')+'</small>';
+  $('#uaf-sub-terms').html(html);
+  $('#uaf-sub-all').on('change',function(){if(this.checked){formSettings.subscription.term_ids=[];$('.uaf-sub-term').prop('checked',false);}});
+  $('.uaf-sub-term').on('change',function(){formSettings.subscription.term_ids=$('.uaf-sub-term:checked').map(function(){return Number(this.value);}).get();$('#uaf-sub-all').prop('checked',formSettings.subscription.term_ids.length===0);});
+ });
+}
+$(document).on('change','#uaf-sub-source',function(){
+ const map={post:'category',product:'product_cat',hp_listing:'hp_listing_category'};
+ formSettings.subscription={post_type:this.value,taxonomy:map[this.value],term_ids:[]};
+ loadSubscriptionTerms();
+});
 function addField(type){
  const f={key:key(),type,label:labels[type]||type,required:false,placeholder:'',help:'',mask:'+38 (999) 999-99-99',width:100,height:100,image_url:'',options:[tr('Option 1','Варіант 1'),tr('Option 2','Варіант 2')],default:'',min:0,max:100000,step:1};
  if(type==='subscription'){f.label=tr('Email address','Електронна адреса');f.required=true;f.placeholder=tr('Your email address','Ваша електронна адреса');}
@@ -69,7 +110,7 @@ function addField(type){
 }
 function saveForm(){
  const b=$('#uaf-save');b.prop('disabled',true);$('#uaf-status').text(tr('Saving…','Збереження…'));
- return $.post(UAFAdmin.ajax,{action:'uaf_save',nonce:UAFAdmin.nonce,id:window.UAFFormId||0,title:$('#uaf-title').val(),schema:JSON.stringify(fields),columns:$('#uaf-columns').val()}).then(r=>{
+ return $.post(UAFAdmin.ajax,{action:'uaf_save',nonce:UAFAdmin.nonce,id:window.UAFFormId||0,title:$('#uaf-title').val(),schema:JSON.stringify(fields),settings:JSON.stringify(formSettings),columns:$('#uaf-columns').val()}).then(r=>{
   if(!r.success)throw new Error(r.data?.message||tr('Could not save form.','Не вдалося зберегти форму.'));
   window.UAFFormId=r.data.id;$('#uaf-shortcode').text(r.data.shortcode);$('#uaf-status').text(tr('Saved','Збережено'));
   const url=new URL(window.location.href);url.searchParams.set('form',r.data.id);history.replaceState({},'',url.toString());
@@ -89,9 +130,9 @@ $(document).on('click','.uaf-field-card',function(e){if($(e.target).closest('.ua
 $(document).on('click','.uaf-help',function(e){e.stopPropagation();const text=$(this).attr('title');$(this).closest('.uaf-field-card').toggleClass('show-help');let $tip=$(this).siblings('.uaf-inline-help');if(!$tip.length)$tip=$('<span class="uaf-inline-help"></span>').insertAfter(this);$tip.text(text).toggle();});
 $(document).on('click','.uaf-del',function(e){e.stopPropagation();const k=$(this).closest('.uaf-field-card').data('key');fields=fields.filter(f=>f.key!==k);if(selected===k)selected=null;render();props();});
 $(document).on('click','#uaf-save',function(){saveForm().catch(()=>{});});
-$(document).on('click','#uaf-save-template',function(){const title=prompt(tr('Template name:','Назва шаблону:'),$('#uaf-title').val());if(!title)return;$.post(UAFAdmin.ajax,{action:'uaf_template_save',nonce:UAFAdmin.nonce,title,schema:JSON.stringify(fields)}).done(r=>{if(r.success){alert(tr('Template saved.','Шаблон збережено.'));location.reload();}else alert(tr('Could not save template.','Не вдалося зберегти шаблон.'));});});
-$(document).on('click','.uaf-template-preview',function(){const schema=$(this).data('schema');if(!Array.isArray(schema))return;if(fields.length&&!confirm(tr('Replace the current fields with this template?','Замінити поточні поля цієї форми вибраним шаблоном?')))return;fields=schema;selected=null;$('#uaf-title').val($(this).data('title')||'');render();props();});
-$(document).on('click','#uaf-load-template',function(){const id=$('#uaf-template').val();if(!id)return;$.post(UAFAdmin.ajax,{action:'uaf_template_load',nonce:UAFAdmin.nonce,id}).done(r=>{if(r.success){fields=r.data.schema||[];selected=null;render();props();}else alert(tr('Could not load template.','Не вдалося завантажити шаблон.'));});});
+$(document).on('click','#uaf-save-template',function(){const title=prompt(tr('Template name:','Назва шаблону:'),$('#uaf-title').val());if(!title)return;$.post(UAFAdmin.ajax,{action:'uaf_template_save',nonce:UAFAdmin.nonce,title,schema:JSON.stringify(fields),settings:JSON.stringify(formSettings)}).done(r=>{if(r.success){alert(tr('Template saved.','Шаблон збережено.'));location.reload();}else alert(tr('Could not save template.','Не вдалося зберегти шаблон.'));});});
+$(document).on('click','.uaf-template-preview',function(){const schema=$(this).data('schema');if(!Array.isArray(schema))return;if(fields.length&&!confirm(tr('Replace the current fields with this template?','Замінити поточні поля цієї форми вибраним шаблоном?')))return;fields=schema;formSettings=$(this).data('settings')||formSettings;selected=null;$('#uaf-title').val($(this).data('title')||'');render();props();renderSettings();});
+$(document).on('click','#uaf-load-template',function(){const id=$('#uaf-template').val();if(!id)return;$.post(UAFAdmin.ajax,{action:'uaf_template_load',nonce:UAFAdmin.nonce,id}).done(r=>{if(r.success){fields=r.data.schema||[];formSettings=r.data.settings||formSettings;selected=null;render();props();renderSettings();}else alert(tr('Could not load template.','Не вдалося завантажити шаблон.'));});});
 $(document).on('click','#uaf-preview',function(){saveForm().then(r=>{const url=new URL(UAFAdmin.previewUrl||window.location.href);url.searchParams.set('form',r.data.id);url.searchParams.set('uaf_preview','1');window.open(url.toString(),'_blank','noopener');}).catch(()=>{});});
 render();
 })(jQuery);
