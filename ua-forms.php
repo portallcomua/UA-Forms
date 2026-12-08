@@ -25,6 +25,7 @@ require_once UAF_PATH . 'includes/class-uaf-schema.php';
 require_once UAF_PATH . 'includes/class-uaf-templates.php';
 require_once UAF_PATH . 'includes/class-uaf-mailer.php';
 require_once UAF_PATH . 'includes/class-uaf-renderer.php';
+require_once UAF_PATH . 'includes/class-uaf-subscriptions.php';
 
 final class UA_Forms {
  const FORM='uaf_form'; const TEMPLATE='uaf_template'; const SUBSCRIBER='uaf_subscriber'; const OPT='uaf_settings';
@@ -32,9 +33,6 @@ final class UA_Forms {
  public static function instance(){return self::$instance?:self::$instance=new self();}
  private function __construct(){
   add_action('init',[$this,'types']);
-  add_action('init',[$this,'handle_subscription_action'],20);
-  add_action('transition_post_status',[$this,'queue_new_post_notifications'],10,3);
-  add_action('uaf_send_digest',[$this,'send_subscription_batch']);
   add_action('init',[$this,'seed_default_templates'],40);
   add_action('init',[$this,'register_block']);
   add_action('widgets_init',[$this,'register_widget']);
@@ -333,10 +331,17 @@ final class UA_Forms {
   update_option('uaf_subscription_offset',$offset+count($subscribers),false);wp_schedule_single_event(time()+15,'uaf_send_digest');
  }
  public function subscribers(){
-  if(!current_user_can('manage_options'))return;ob_start();$items=get_posts(['post_type'=>self::SUBSCRIBER,'post_status'=>'private','numberposts'=>200,'orderby'=>'date','order'=>'DESC']);
-  echo '<div class="wrap"><h1>'.esc_html($this->message('Email subscribers','Підписники email-розсилки')).'</h1><p>'.esc_html($this->message('Only confirmed addresses receive new-post notifications.','Сповіщення про нові записи отримують лише підтверджені адреси.')).'</p><table class="widefat striped"><thead><tr><th>Email</th><th>'.esc_html($this->message('Status','Статус')).'</th><th>'.esc_html($this->message('Date','Дата')).'</th></tr></thead><tbody>';
-  foreach($items as $item){$status=get_post_meta($item->ID,'_uaf_sub_status',true);$label=$status==='active'?$this->message('Confirmed','Підтверджено'):($status==='pending'?$this->message('Awaiting confirmation','Очікує підтвердження'):$this->message('Unsubscribed','Відписаний'));echo '<tr><td>'.esc_html(get_post_meta($item->ID,'_uaf_sub_email',true)).'</td><td>'.esc_html($label).'</td><td>'.esc_html($item->post_date).'</td></tr>';}
-  echo '</tbody></table></div>';echo $this->translate_output(ob_get_clean());
+  if(!current_user_can('manage_options'))return;
+  $items=UAF_Subscriptions::get_subscribers(100,0);
+  echo '<div class="wrap"><h1>'.esc_html($this->message('Email subscribers','Підписники email-розсилки')).'</h1>';
+  echo '<p>'.esc_html($this->message('Only confirmed addresses receive notifications. Each subscription belongs to a specific form and content source.','Сповіщення отримують лише підтверджені адреси. Кожна підписка прив’язана до окремої форми та джерела контенту.')).'</p>';
+  echo '<table class="widefat striped"><thead><tr><th>Email</th><th>Form</th><th>Source</th><th>'.esc_html($this->message('Categories','Категорії')).'</th><th>'.esc_html($this->message('Status','Статус')).'</th><th>'.esc_html($this->message('Date','Дата')).'</th></tr></thead><tbody>';
+  foreach($items as $item){
+   $status=$item->status==='active'?$this->message('Confirmed','Підтверджено'):($item->status==='pending'?$this->message('Awaiting confirmation','Очікує підтвердження'):$this->message('Unsubscribed','Відписаний'));
+   $terms=json_decode((string)$item->term_ids,true);$category_label=is_array($terms)&&$terms?implode(', ',array_map('absint',$terms)):$this->message('All categories','Усі категорії');
+   echo '<tr><td>'.esc_html($item->email).'</td><td>'.esc_html(get_the_title((int)$item->form_id)).'</td><td>'.esc_html($item->post_type).'</td><td>'.esc_html($category_label).'</td><td>'.esc_html($status).'</td><td>'.esc_html($item->created_at).'</td></tr>';
+  }
+  echo '</tbody></table></div>';
  }
  public function submit(){
   check_ajax_referer('uaf_submit','uaf_nonce');
@@ -361,7 +366,7 @@ final class UA_Forms {
    if(($subscription_field['type']??'')!=='subscription')continue;
    $raw_subscription_email=$input[$subscription_field['key']]??'';
    $subscription_email=sanitize_email(is_scalar($raw_subscription_email)?(string)$raw_subscription_email:'');
-   $subscription_result=$this->subscribe_email($subscription_email);
+   $subscription_result=UAF_Subscriptions::subscribe($subscription_email,$id);
    if(is_wp_error($subscription_result))wp_send_json_error(['message'=>$subscription_result->get_error_message()]);
   }
   foreach($schema as $field){
@@ -474,7 +479,8 @@ if(class_exists('WP_Widget')&&!class_exists('UA_Forms_Widget')){
  }
 }
 
-add_action('plugins_loaded',function(){UA_Forms::instance();});
+add_action('plugins_loaded',function(){UAF_Subscriptions::boot();UA_Forms::instance();});
+register_activation_hook(__FILE__,array('UAF_Subscriptions','install'));
 
 
 
