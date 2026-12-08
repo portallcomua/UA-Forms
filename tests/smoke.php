@@ -223,6 +223,18 @@ $projects = UAF_Integrations::get_projects(true);
 remove_filter('pre_http_request', $project_filter, 10);
 uaf_test_assert(!is_wp_error($projects) && count($projects) === 1 && (int) $projects[0]['id'] === 17, 'External UA Project Manager projects are loaded and normalized from REST.');
 update_option('uaf_settings', array('email' => get_option('admin_email'), 'uapm_mode' => 'local', 'uapm_hub_url' => 'https://example.com'));
+if (!class_exists('UAPM_Projects')) {
+    class UAPM_Projects {
+        public static $last_args = array();
+        public static function get_all($args) {
+            self::$last_args = $args;
+            return array((object) array('id' => 23, 'name' => 'Local Smoke Project', 'slug' => 'local-smoke-project', 'status' => 'active'));
+        }
+    }
+}
+$local_projects = UAF_Integrations::get_projects(true);
+uaf_test_assert(!is_wp_error($local_projects) && count($local_projects) === 1 && (int) $local_projects[0]['id'] === 23, 'Local UA Project Manager projects are loaded from UAPM_Projects.');
+uaf_test_assert(UAPM_Projects::$last_args['status'] === 'active' && (int) UAPM_Projects::$last_args['limit'] === 200, 'The local project query requests active projects with the specified limit.');
 
 $term_a = wp_insert_term('UA Forms Test Category A', 'category');
 $term_b = wp_insert_term('UA Forms Test Category B', 'category');
