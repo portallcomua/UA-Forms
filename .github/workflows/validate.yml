@@ -29,6 +29,7 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check assets/admin.js
+          node --check assets/builder-v2.js
           node --check assets/front.js
           node --check assets/block.js
           node --check scripts/build-wporg.js
