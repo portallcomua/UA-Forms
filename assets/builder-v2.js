@@ -125,6 +125,8 @@ document.addEventListener('pointermove',function(event){
  fieldPointerState.active=true;
  document.body.classList.add('uaf-field-dragging');
  $('.uaf-cell-canvas').removeClass('uaf-drop-target');
+ if(event.clientY<55)window.scrollBy(0,-18);
+ if(event.clientY>window.innerHeight-55)window.scrollBy(0,18);
  const element=document.elementFromPoint(event.clientX,event.clientY);
  const cell=element&&element.closest('.uaf-cell-canvas');
  if(cell)cell.classList.add('uaf-drop-target');
