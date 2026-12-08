@@ -108,17 +108,52 @@ function render(){
 function initSortables(){
  $('#uaf-fields').sortable({items:'>.uaf-block',handle:'.uaf-block-handle',cancel:'.uaf-block-header input,.uaf-block-header select',update:syncDom});
  $('.uaf-palette-item').attr('draggable','true');
- $('.uaf-cell-canvas').sortable({
-  connectWith:'.uaf-cell-canvas',
-  items:'> .uaf-field-card',
-  handle:'.uaf-field-handle',
-  placeholder:'uaf-sort-placeholder',
-  tolerance:'pointer',
-  forcePlaceholderSize:true,
-  update:syncDom,
-  receive:syncDom
- });
 }
+let fieldPointerState=null;
+let suppressFieldClick=false;
+window.UAFDragDebug={pointerdown:0,pointermove:0,pointerup:0,target:null,moved:false};
+document.addEventListener('pointerdown',function(event){
+ const handle=event.target.closest('.uaf-field-handle');
+ if(!handle||event.button!==0)return;
+ window.UAFDragDebug.pointerdown++;
+ fieldPointerState={key:handle.closest('.uaf-field-card')?.dataset.fieldKey,startX:event.clientX,startY:event.clientY,active:false};
+},true);
+document.addEventListener('pointermove',function(event){
+ if(!fieldPointerState)return;
+ window.UAFDragDebug.pointermove++;
+ if(!fieldPointerState.active&&Math.hypot(event.clientX-fieldPointerState.startX,event.clientY-fieldPointerState.startY)<5)return;
+ fieldPointerState.active=true;
+ document.body.classList.add('uaf-field-dragging');
+ $('.uaf-cell-canvas').removeClass('uaf-drop-target');
+ const element=document.elementFromPoint(event.clientX,event.clientY);
+ const cell=element&&element.closest('.uaf-cell-canvas');
+ if(cell)cell.classList.add('uaf-drop-target');
+ event.preventDefault();
+},true);
+document.addEventListener('pointerup',function(event){
+ if(!fieldPointerState)return;
+ window.UAFDragDebug.pointerup++;
+ const state=fieldPointerState;
+ fieldPointerState=null;
+ document.body.classList.remove('uaf-field-dragging');
+ $('.uaf-cell-canvas').removeClass('uaf-drop-target');
+ if(!state.active)return;
+ const element=document.elementFromPoint(event.clientX,event.clientY);
+ const cell=element&&element.closest('.uaf-cell-canvas');
+ window.UAFDragDebug.target=cell?{cell:cell.dataset.cell,block:cell.closest('.uaf-block')?.dataset.blockId}:null;
+ if(!cell)return;
+ const targetCard=element&&element.closest('.uaf-field-card');
+ const targetBlock=cell.closest('.uaf-block')?.dataset.blockId;
+ moveField(state.key,targetBlock,Number(cell.dataset.cell),targetCard?targetCard.dataset.fieldKey:'',event.clientY);
+ window.UAFDragDebug.moved=true;
+ suppressFieldClick=true;
+ window.setTimeout(()=>{suppressFieldClick=false;},250);
+},true);
+document.addEventListener('pointercancel',function(){
+ fieldPointerState=null;
+ document.body.classList.remove('uaf-field-dragging');
+ $('.uaf-cell-canvas').removeClass('uaf-drop-target');
+},true);
 function moveField(fieldKey,targetBlockId,targetCell,targetCard,clientY){
  const field=fieldByKey(fieldKey);
  const sourceBlock=schema.blocks.find(block=>block.fields.some(item=>item.key===fieldKey));
