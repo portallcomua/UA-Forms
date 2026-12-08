@@ -1,8 +1,7 @@
 (function($){'use strict';
 let fields=Array.isArray(window.UAFInitial)?window.UAFInitial:[],selected=null;
-if(fields.some(f=>f&&f.type==='subscription'))fields=[fields.find(f=>f&&f.type==='subscription')];
 const uk=UAFAdmin.language==='uk',tr=(en,ua)=>uk?ua:en;
-const labels={text:tr('Text','Текст'),textarea:tr('Text area','Багаторядковий текст'),editor:tr('Rich text','Форматований текст'),email:'Email',phone:tr('Phone','Телефон'),number:tr('Number','Число'),url:tr('Website','Вебсайт'),radio:tr('Radio buttons','Перемикачі'),checkbox:tr('Checkboxes','Прапорці'),select:tr('Dropdown list','Випадаючий список'),date:tr('Date','Дата'),file:tr('File upload','Завантаження файлу'),image:tr('Image upload','Завантаження зображення'),image_display:tr('Image block','Блок зображення'),viber:'Viber',telegram:'Telegram',heading:tr('Heading','Заголовок'),paragraph:tr('Text block','Текстовий блок'),divider:tr('Divider','Розділювач'),calculator:tr('Calculator (Pro)','Калькулятор (PRO)'),pagebreak:tr('New page (Pro)','Нова сторінка (PRO)'),subscription:tr('Email subscription','Підписка на розсилку')};
+const labels={text:tr('Text','Текст'),textarea:tr('Text area','Багаторядковий текст'),editor:tr('Rich text','Форматований текст'),email:'Email',phone:tr('Phone','Телефон'),number:tr('Number','Число'),url:tr('Website','Вебсайт'),radio:tr('Radio buttons','Перемикачі'),checkbox:tr('Checkboxes','Прапорці'),select:tr('Dropdown list','Випадаючий список'),date:tr('Date','Дата'),file:tr('File upload','Завантаження файлу'),image:tr('Image upload','Завантаження зображення'),image_display:tr('Image block','Блок зображення'),viber:'Viber',telegram:'Telegram',heading:tr('Heading','Заголовок'),paragraph:tr('Text block','Текстовий блок'),divider:tr('Divider','Розділювач'),calculator:tr('Calculator','Калькулятор'),pagebreak:tr('New page','Нова сторінка'),subscription:tr('Email subscription','Підписка на розсилку')};
 const descriptions={
  text:tr('A one-line text input for a name or short answer.','Однорядкове поле для імені або короткої відповіді.'),
  textarea:tr('A larger field for a message or detailed answer.','Велике поле для повідомлення або розгорнутої відповіді.'),
@@ -23,8 +22,8 @@ const descriptions={
  heading:tr('A section title. It is not an input and visitors do not submit a value.','Заголовок розділу. Це не поле введення, відвідувач нічого не вводить.'),
  paragraph:tr('An explanatory text displayed between fields.','Пояснювальний текст між полями форми.'),
  divider:tr('A horizontal line that visually separates form sections.','Горизонтальна лінія для візуального поділу частин форми.'),
- calculator:tr('Calculates a value from other numeric fields. Pro feature.','Обчислює значення на основі інших числових полів. Функція PRO.'),
- pagebreak:tr('Starts the next page of a multi-step form. Pro feature.','Починає наступну сторінку багатокрокової форми. Функція PRO.'),
+ calculator:tr('Calculates a value from other numeric fields.','Обчислює значення на основі інших числових полів.'),
+ pagebreak:tr('Starts the next page of a multi-step form.','Починає наступну сторінку багатокрокової форми.'),
  subscription:tr('A special email-only form. Visitors confirm their address, then receive an email when a new post is published.','Спеціальна форма лише для email. Відвідувач підтверджує адресу, після чого отримує листи про нові опубліковані записи.')
 };
 const key=()=> 'f_'+Math.random().toString(36).slice(2,11),esc=s=>$('<div>').text(s==null?'':String(s)).html();
@@ -61,8 +60,6 @@ function props(){
  });
 }
 function addField(type){
- if(type==='subscription'&&fields.length){alert(tr('Email subscription is a dedicated form. Create it separately from contact forms.','Підписка на email — це окрема форма. Створіть її окремо від контактної форми.'));return;}
- if(type!=='subscription'&&fields.some(f=>f.type==='subscription')){alert(tr('Remove the email subscription field before adding other fields.','Видаліть поле підписки, перш ніж додавати інші поля.'));return;}
  const f={key:key(),type,label:labels[type]||type,required:false,placeholder:'',help:'',mask:'+38 (999) 999-99-99',width:100,height:100,image_url:'',options:[tr('Option 1','Варіант 1'),tr('Option 2','Варіант 2')],default:'',min:0,max:100000,step:1};
  if(type==='subscription'){f.label=tr('Email address','Електронна адреса');f.required=true;f.placeholder=tr('Your email address','Ваша електронна адреса');}
  if(type==='heading')f.label=tr('Section heading','Заголовок розділу');
