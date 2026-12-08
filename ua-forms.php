@@ -3,7 +3,7 @@
  * Plugin Name: UA Forms
  * Plugin URI: https://uaserver.pp.ua/
  * Description: Visual form builder, reusable templates, secure submissions and Pro features.
- * Version: 1.1.4
+ * Version: 2.0.0
  * Author: UAServer
  * Author URI: https://uaserver.pp.ua/
  * Text Domain: ua-forms
@@ -14,7 +14,7 @@
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  */
 if (!defined('ABSPATH')) exit;
-define('UAF_VERSION','1.1.4');
+define('UAF_VERSION','2.0.0');
 define('UAF_FILE',__FILE__);
 define('UAF_PATH',plugin_dir_path(__FILE__));
 define('UAF_URL',plugin_dir_url(__FILE__));
@@ -107,7 +107,7 @@ final class UA_Forms {
  public function register_paybox_service(){ $this->paybox_service(); }
  private function paybox_service(){
   if(function_exists('UAPM\PayBox\upb_register_service')){
-   \UAPM\PayBox\upb_register_service('ua-forms','UA Forms',['description'=>'UA Forms Pro — unlimited websites, calculator fields and multi-page forms.','enabled'=>1]);
+   \UAPM\PayBox\upb_register_service('ua-forms','UA Forms',['description'=>'UA Forms Pro — complete form builder with Pay Box integration and GitHub updates.','enabled'=>1]);
    return function_exists('UAPM\PayBox\upb_get_service')?\UAPM\PayBox\upb_get_service('ua-forms'):null;
   }
   return null;
