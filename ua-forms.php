@@ -19,6 +19,9 @@ define('UAF_FILE',__FILE__);
 define('UAF_PATH',plugin_dir_path(__FILE__));
 define('UAF_URL',plugin_dir_url(__FILE__));
 
+require_once UAF_PATH . 'includes/class-uaf-i18n.php';
+require_once UAF_PATH . 'includes/class-uaf-integrations.php';
+
 final class UA_Forms {
  const FORM='uaf_form'; const TEMPLATE='uaf_template'; const SUBSCRIBER='uaf_subscriber'; const OPT='uaf_settings';
  private static $instance;
@@ -133,7 +136,7 @@ final class UA_Forms {
   wp_localize_script('uaf-front','UAFFront',['ajax'=>admin_url('admin-ajax.php'),'language'=>strpos(strtolower(get_locale()),'uk')===0?'uk':'en']);
  }
 
- private function message($en,$uk){return strpos(strtolower(get_locale()),'uk')===0?$uk:$en;}
+ private function message($en,$uk){return uaf_t($uk,$en);}
  private function translate_output($html){
   if(strpos(strtolower(get_locale()),'uk')!==0)return $html;
   $map=[
@@ -184,7 +187,6 @@ final class UA_Forms {
  private function settings_data(){ $s=get_option(self::OPT,[]);return wp_parse_args(is_array($s)?$s:[],['email'=>get_option('admin_email')]);}
  private function forms(){return get_posts(['post_type'=>self::FORM,'post_status'=>'publish','numberposts'=>-1]);}
  private function schema($id){$v=get_post_meta($id,'_uaf_schema',true);return is_array($v)?$v:[];}
- private function is_local(){ $host=wp_parse_url(home_url(),PHP_URL_HOST);return in_array($host,['localhost','127.0.0.1','::1'],true)||substr((string)$host,-5)==='.test'||substr((string)$host,-6)==='.local';}
  public function register_paybox_service(){ $this->paybox_service(); }
  private function paybox_service(){
   if(function_exists('UAPM\PayBox\upb_register_service')){
@@ -206,13 +208,6 @@ final class UA_Forms {
   $owner=absint(get_option('uaf_pro_user_id',0));
   return $owner>0&&(bool)\UAPM\PayBox\upb_check_user_premium($owner,$sid);
  }
- private function allowed_install(){
-  if($this->is_local()||$this->is_pro())return true;
-  $saved=get_option('uaf_free_site','');
-  $host=strtolower((string)wp_parse_url(home_url(),PHP_URL_HOST));
-  if(!$saved){update_option('uaf_free_site',$host,false);return true;}
-  return hash_equals((string)$saved,$host);
- }
  public function builder(){
   if(!current_user_can('manage_options'))return;
   $id=absint($_GET['form']??0);$post=$id?get_post($id):null;$schema=$id?$this->schema($id):[];
@@ -221,7 +216,6 @@ final class UA_Forms {
   $templates=get_posts(['post_type'=>self::TEMPLATE,'numberposts'=>-1,'post_status'=>'publish']);
   ?>
   <div class="wrap uaf-admin"><h1>UA Forms <small>v<?php echo esc_html(UAF_VERSION); ?></small></h1>
-  <?php if(!$this->allowed_install()):?><div class="notice notice-warning"><p><b>Free activation hostname does not match this installation.</b> This local check does not centrally register separate WordPress installations. <a href="<?php echo esc_url($this->upgrade_url()); ?>">Upgrade to Pro</a></p></div><?php endif;?>
   <div class="uaf-toolbar"><label>Form name <input id="uaf-title" value="<?php echo esc_attr($post?$post->post_title:'New form'); ?>"></label><button class="button button-primary" id="uaf-save">Save form</button><button class="button" id="uaf-preview">Preview</button><button class="button" id="uaf-save-template">Save as template</button><span id="uaf-status" role="status"></span></div>
   <div class="uaf-builder"><aside class="uaf-panel"><h2>Fields</h2><p>Click a field or drag it to the form. The ? icon explains each field.</p><div id="uaf-palette">
   <?php foreach(['text'=>'Text','textarea'=>'Text area','email'=>'Email','phone'=>'Phone','number'=>'Number','url'=>'Website','radio'=>'Radio buttons','checkbox'=>'Checkboxes','select'=>'Dropdown','date'=>'Date','file'=>'File upload','image'=>'Image upload','editor'=>'Rich text','image_display'=>'Image block','viber'=>'Viber','telegram'=>'Telegram','heading'=>'Heading','paragraph'=>'Text block','divider'=>'Divider','calculator'=>'Calculator (Pro)','pagebreak'=>'New page (Pro)','subscription'=>'Email subscription'] as $k=>$v):?><button class="uaf-palette-item" data-type="<?php echo esc_attr($k); ?>" type="button"><span><?php echo esc_html($v); ?></span><span class="uaf-palette-help" title="<?php echo esc_attr($k==='heading'?'Section title; no visitor input.':($k==='divider'?'Horizontal separator; no visitor input.':($k==='subscription'?'Email confirmation and notifications about new posts.':'Add this field to your form.'))); ?>" aria-label="Help">?</span><?php if(in_array($k,['calculator','pagebreak'],true))echo ' <em>PRO</em>';?></button><?php endforeach;?>
@@ -234,13 +228,13 @@ final class UA_Forms {
  }
  private function clean_schema($items){
   $allowed=['subscription','text','textarea','editor','email','phone','number','url','radio','checkbox','select','date','file','image','image_display','viber','telegram','heading','paragraph','divider','calculator','pagebreak'];$out=[];
-  foreach(array_slice((array)$items,0,100) as $f){if(!is_array($f))continue;$type=sanitize_key($f['type']??'text');if(!in_array($type,$allowed,true))continue;if(in_array($type,['calculator','pagebreak'],true)&&!$this->is_pro())continue;
+  foreach(array_slice((array)$items,0,100) as $f){if(!is_array($f))continue;$type=sanitize_key($f['type']??'text');if(!in_array($type,$allowed,true))continue;
    $out[]=['key'=>sanitize_key($f['key']??wp_generate_password(9,false)),'type'=>$type,'label'=>sanitize_text_field($f['label']??ucfirst($type)),'required'=>!empty($f['required']),'placeholder'=>sanitize_text_field($f['placeholder']??''),'help'=>sanitize_text_field($f['help']??''),'width'=>min(100,max(10,absint($f['width']??100))),'height'=>min(800,max(30,absint($f['height']??100))),'options'=>array_map('sanitize_text_field',(array)($f['options']??[])),'default'=>sanitize_text_field($f['default']??''),'min'=>floatval($f['min']??0),'max'=>floatval($f['max']??100000),'step'=>max(0.01,floatval($f['step']??1)),'formula'=>sanitize_text_field($f['formula']??''),'image_url'=>esc_url_raw($f['image_url']??''),'mask'=>sanitize_text_field($f['mask']??'+38 (999) 999-99-99')];
-  }foreach($out as $field){if($field['type']==='subscription')return [$field];}return $out;
+  }
+  return $out;
  }
  public function save_form(){
   check_ajax_referer('uaf_admin','nonce');if(!current_user_can('manage_options'))wp_send_json_error(['message'=>'Forbidden'],403);
-  if(!$this->allowed_install())wp_send_json_error(['message'=>'Free version is limited to one production website.'],403);
   $id=absint($_POST['id']??0);$title=sanitize_text_field(wp_unslash($_POST['title']??'New form'));$schema=$this->clean_schema(json_decode(wp_unslash($_POST['schema']??'[]'),true));
   $data=['post_type'=>self::FORM,'post_status'=>'publish','post_title'=>$title];if($id){$data['ID']=$id;$id=wp_update_post($data,true);}else $id=wp_insert_post($data,true);
   if(is_wp_error($id))wp_send_json_error(['message'=>$id->get_error_message()]);update_post_meta($id,'_uaf_schema',$schema);update_post_meta($id,'_uaf_columns',min(4,max(1,absint($_POST['columns']??2))));wp_send_json_success(['id'=>$id,'shortcode'=>'[ua_form id="'.$id.'"]']);
@@ -258,7 +252,7 @@ final class UA_Forms {
  public function templates(){if(!current_user_can('manage_options'))return;ob_start();echo '<div class="wrap"><h1>UA Forms templates</h1><p>Save a configured form as a reusable template from the builder. Templates are stored on this website.</p><p><a class="button button-primary" href="'.esc_url(admin_url('admin.php?page=ua-forms')).'">Open builder</a></p><ul>';foreach(get_posts(['post_type'=>self::TEMPLATE,'numberposts'=>-1]) as $t)echo '<li>'.esc_html($t->post_title).'</li>';echo '</ul></div>';echo $this->translate_output(ob_get_clean());}
  public function submissions(){if(!current_user_can('manage_options'))return;ob_start();$items=get_posts(['post_type'=>'uaf_submission','numberposts'=>50,'post_status'=>'private']);echo '<div class="wrap"><h1>Form submissions</h1><table class="widefat striped"><thead><tr><th>Date</th><th>Form</th><th>Details</th></tr></thead><tbody>';foreach($items as $p)echo '<tr><td>'.esc_html($p->post_date).'</td><td>'.esc_html(get_post_meta($p->ID,'_uaf_form_title',true)).'</td><td><pre>'.esc_html(get_post_meta($p->ID,'_uaf_data',true)).'</pre></td></tr>';echo '</tbody></table></div>';echo $this->translate_output(ob_get_clean());}
  public function shortcode($atts){
-  $a=shortcode_atts(['id'=>0],$atts);$id=absint($a['id']);$p=get_post($id);if(!$p||$p->post_type!==self::FORM)return '';$schema=$this->schema($id);if(!$schema)return ''; $subscription_fields=array_values(array_filter($schema,function($field){return ($field['type']??'')==='subscription';}));if($subscription_fields)$schema=[$subscription_fields[0]];
+  $a=shortcode_atts(['id'=>0],$atts);$id=absint($a['id']);$p=get_post($id);if(!$p||$p->post_type!==self::FORM)return '';$schema=$this->schema($id);if(!$schema)return '';
   wp_enqueue_style('uaf-front');wp_enqueue_script('uaf-front');if(array_filter($schema,function($f){return isset($f['type'])&&$f['type']==='editor';}))wp_enqueue_editor();$cols=min(4,max(1,absint(get_post_meta($id,'_uaf_columns',true)?:1)));
   $captcha_a=wp_rand(1,9);$captcha_b=wp_rand(1,9);$captcha_payload=$captcha_a.':'.$captcha_b;$captcha_token=base64_encode($captcha_payload.'|'.hash_hmac('sha256',$captcha_payload,wp_salt('auth')));
   $is_subscription=(bool)array_filter($schema,function($field){return ($field['type']??'')==='subscription';});
@@ -266,7 +260,7 @@ final class UA_Forms {
  }
  private function front_field($f){
   $t=$f['type'];$k=sanitize_key($f['key']);$n='uaf_fields['.$k.']';$req=!empty($f['required'])?'required':'';$w=(int)$f['width'];$h=(int)$f['height'];
-  if($t==='pagebreak'){if(!$this->is_pro())return;echo '<div class="uaf-page-break" data-page-break="1"></div>';return;}
+  if($t==='pagebreak'){echo '<div class="uaf-page-break" data-page-break="1"></div>';return;}
   if($t==='image_display'){if(empty($f['image_url']))return;echo '<div class="uaf-item uaf-image-block" style="--uaf-width:'.$w.'%;--uaf-height:'.$h.'px"><img src="'.esc_url($f['image_url']).'" alt="'.esc_attr($f['label']).'" style="width:100%;height:'.$h.'px;object-fit:contain"></div>';return;}
   if(in_array($t,['heading','paragraph','divider'],true)){echo '<div class="uaf-item uaf-static" style="--uaf-width:'.$w.'%">'.($t==='heading'?'<h3>'.esc_html($f['label']).'</h3>':($t==='paragraph'?'<p>'.esc_html($f['label']).'</p>':'<hr>')).'</div>';return;}
   echo '<div class="uaf-item" style="--uaf-width:'.$w.'%;--uaf-height:'.$h.'px"><label>'.esc_html($f['label']).(!empty($f['required'])?' <span>*</span>':'').'</label>';
@@ -360,12 +354,12 @@ final class UA_Forms {
  public function submit(){
   check_ajax_referer('uaf_submit','uaf_nonce');
   $captcha=base64_decode(sanitize_text_field(wp_unslash($_POST['uaf_captcha_token']??'')),true);$parts=$captcha?explode('|',$captcha,2):array();$nums=isset($parts[0])?explode(':',$parts[0],2):array();$answer=absint($_POST['uaf_captcha_answer']??-1);if(count($parts)!==2||count($nums)!==2||!hash_equals(hash_hmac('sha256',$parts[0],wp_salt('auth')),$parts[1])||$answer!==((int)$nums[0]+(int)$nums[1]))wp_send_json_error(['message'=>$this->message('Security check failed. Please try again.','Перевірку безпеки не пройдено. Спробуйте ще раз.')]);
-  $id=absint($_POST['form_id']??0);$form=get_post($id);$schema=$this->schema($id);if(!$form||$form->post_type!==self::FORM||$form->post_status!=='publish'||!$schema)wp_send_json_error(['message'=>$this->message('Invalid form.','Некоректна форма.')]);$subscription_fields=array_values(array_filter($schema,function($field){return ($field['type']??'')==='subscription';}));if($subscription_fields)$schema=[$subscription_fields[0]];
+  $id=absint($_POST['form_id']??0);$form=get_post($id);$schema=$this->schema($id);if(!$form||$form->post_type!==self::FORM||$form->post_status!=='publish'||!$schema)wp_send_json_error(['message'=>$this->message('Invalid form.','Некоректна форма.')]);
   if(!empty($_POST['uaf_company']))wp_send_json_error(['message'=>$this->message('Spam blocked.','Надсилання заблоковано як спам.')]);
   $started=absint($_POST['uaf_started']??0);if(!$started||time()-$started<3)wp_send_json_error(['message'=>$this->message('Please wait and try again.','Зачекайте та спробуйте ще раз.')]);
   $ip=$_SERVER['REMOTE_ADDR']??'unknown';$rk='uaf_rl_'.md5($ip.'|'.$id);$hits=(int)get_transient($rk);if($hits>=5)wp_send_json_error(['message'=>$this->message('Too many requests. Try again later.','Забагато запитів. Спробуйте пізніше.')]);set_transient($rk,$hits+1,HOUR_IN_SECONDS);
   $input=(array)wp_unslash($_POST['uaf_fields']??[]);$data=[];$files=[];
-  foreach($schema as $f){$t=$f['type'];$k=$f['key'];if(in_array($t,['heading','paragraph','divider','pagebreak'],true))continue;$v=$input[$k]??'';if($t==='calculator'){if(!$this->is_pro())wp_send_json_error(['message'=>$this->message('Pro access required.','Потрібен доступ PRO.')]);$calculated=$this->calculate_formula($f['formula']??'',$input);if($calculated===false)wp_send_json_error(['message'=>$this->message('Invalid calculator formula: '.$f['label'],'Некоректна формула калькулятора: '.$f['label'])]);$v=(string)min((float)$f['max'],max((float)$f['min'],$calculated));}elseif(is_array($v))$v=implode(', ',array_map('sanitize_text_field',$v));else $v=sanitize_textarea_field($v);if(!empty($f['required'])&&$v==='')wp_send_json_error(['message'=>$this->message('Required: '.$f['label'],'Обов’язкове поле: '.$f['label'])]);if(in_array($t,['email','subscription'],true)&&$v&&!is_email($v))wp_send_json_error(['message'=>$this->message('Invalid email: '.$f['label'],'Некоректна email-адреса: '.$f['label'])]);$data[$f['label']]=$v;}
+  foreach($schema as $f){$t=$f['type'];$k=$f['key'];if(in_array($t,['heading','paragraph','divider','pagebreak'],true))continue;$v=$input[$k]??'';if($t==='calculator'){$calculated=$this->calculate_formula($f['formula']??'',$input);if($calculated===false)wp_send_json_error(['message'=>$this->message('Invalid calculator formula: '.$f['label'],'Некоректна формула калькулятора: '.$f['label'])]);$v=(string)min((float)$f['max'],max((float)$f['min'],$calculated));}elseif(is_array($v))$v=implode(', ',array_map('sanitize_text_field',$v));else $v=sanitize_textarea_field($v);if(!empty($f['required'])&&$v==='')wp_send_json_error(['message'=>$this->message('Required: '.$f['label'],'Обов’язкове поле: '.$f['label'])]);if(in_array($t,['email','subscription'],true)&&$v&&!is_email($v))wp_send_json_error(['message'=>$this->message('Invalid email: '.$f['label'],'Некоректна email-адреса: '.$f['label'])]);$data[$f['label']]=$v;}
   $is_subscription=false;foreach($schema as $field){if(($field['type']??'')==='subscription'){$is_subscription=true;break;}}
   if($is_subscription){$email='';foreach($schema as $field){if(($field['type']??'')==='subscription'){$raw_email=$input[$field['key']]??'';$email=sanitize_email(is_scalar($raw_email)?(string)$raw_email:'');break;}}$result=$this->subscribe_email($email);if(is_wp_error($result))wp_send_json_error(['message'=>$result->get_error_message()]);wp_send_json_success(['message'=>$result===true?$this->message('You are already subscribed.','Ви вже підписані на розсилку.'):$this->message('Check your email and confirm your subscription.','Перевірте пошту та підтвердіть підписку.')]);}
   $uploaded_keys=[];$schema_map=[];foreach($schema as $field_schema)$schema_map[$field_schema['key']]=$field_schema;
@@ -439,7 +433,7 @@ if(class_exists('WP_Widget')&&!class_exists('UA_Forms_Widget')){
 }
 
 add_action('plugins_loaded',function(){UA_Forms::instance();});
-register_activation_hook(__FILE__,function(){add_option('uaf_free_site',strtolower((string)wp_parse_url(home_url(),PHP_URL_HOST)),'','no');});
+
 
 
 /* UA Tools shared admin footer and UA Project Manager advertising integration. */
