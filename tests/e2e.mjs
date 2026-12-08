@@ -1,7 +1,7 @@
 import { chromium } from 'playwright';
 
 const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
-const page = await browser.newPage();
+const page = await browser.newPage({ viewport: { width: 1440, height: 1600 } });
 const pageErrors = [];
 page.on('pageerror', error => pageErrors.push(error.message));
 
