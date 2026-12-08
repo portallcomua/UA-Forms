@@ -80,7 +80,7 @@ try {
   await page.locator('#uaf-preview').click();
   const preview = await popupPromise;
   await preview.locator('form.uaf-form').waitFor();
-  if (!(await preview.locator('input[name="uaf_fields[email]"]').count())) {
+  if (!(await preview.locator('input[type="email"][name^="uaf_fields["]').count())) {
     throw new Error('The saved form preview does not contain its email field.');
   }
   await preview.close();
