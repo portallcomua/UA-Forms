@@ -295,7 +295,7 @@ final class UAF_PayBox {
 	 */
 	public static function save_account_email() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html( uaf_t( 'Недостатньо прав.', 'Forbidden.' ) ), 403 );
+			wp_die( esc_html( uaf_t( 'Недостатньо прав.', 'Forbidden.' ) ), '', array( 'response' => 403 ) );
 		}
 		check_admin_referer( 'uaf_paybox_save_email' );
 		$email = sanitize_email( wp_unslash( $_POST['account_email'] ?? '' ) );
@@ -315,7 +315,7 @@ final class UAF_PayBox {
 	 */
 	public static function refresh_status() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html( uaf_t( 'Недостатньо прав.', 'Forbidden.' ) ), 403 );
+			wp_die( esc_html( uaf_t( 'Недостатньо прав.', 'Forbidden.' ) ), '', array( 'response' => 403 ) );
 		}
 		check_admin_referer( 'uaf_paybox_refresh_status' );
 		$status = self::status( true );
@@ -324,7 +324,7 @@ final class UAF_PayBox {
 
 	public static function start_privat_payment() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html( uaf_t( 'Недостатньо прав.', 'Forbidden.' ) ), 403 );
+			wp_die( esc_html( uaf_t( 'Недостатньо прав.', 'Forbidden.' ) ), '', array( 'response' => 403 ) );
 		}
 
 		check_admin_referer( 'uaf_paybox_privat_start' );
