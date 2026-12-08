@@ -178,6 +178,7 @@ final class UAF_PayBox {
     public static function render_settings() {
         $service = self::service();
         $status = is_wp_error($service) ? $service : self::status();
+        $is_premium = !is_wp_error($status) && !empty($status['premium']);
         $email = self::account_email();
         echo '<hr><h2>' . esc_html(uaf_t('UA Project Manager Pay Box — UA Forms Pro', 'UA Project Manager Pay Box — UA Forms Pro')) . '</h2>';
         echo '<p>' . esc_html(uaf_t(
@@ -227,7 +228,7 @@ final class UAF_PayBox {
             if (!empty($service['price'])) {
                 echo '<p><strong>' . esc_html(uaf_t('Вартість:', 'Price:')) . '</strong> ' . esc_html($service['price']) . '</p>';
             }
-            if (empty($status['premium']) && !empty($service['checkout_url'])) {
+            if (!$is_premium && !empty($service['checkout_url'])) {
                 echo '<p><a class="button button-primary" href="' . esc_url($service['checkout_url']) . '" target="_blank" rel="noopener noreferrer">' . esc_html(uaf_t('Придбати UA Forms PRO через Freemius', 'Buy UA Forms Pro with Freemius')) . '</a></p>';
             }
         }
