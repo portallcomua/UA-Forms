@@ -28,7 +28,7 @@ final class UA_Forms {
   add_action('admin_post_uaf_settings',[$this,'save_settings']);
   add_action('admin_post_uaf_refresh_projects',[$this,'refresh_projects']);
   add_action('admin_post_uaf_check_updates',[$this,'check_updates']);
-  add_filter('plugin_action_links_'.plugin_basename(__FILE__),[$this,'action_links']);
+  add_filter('plugin_action_links_'.plugin_basename(UAF_FILE),[$this,'action_links']);
   if(file_exists(UAF_PATH.'includes/class-uaf-github-updater.php')){require_once UAF_PATH.'includes/class-uaf-github-updater.php';if(class_exists('UAF_GitHub_Updater'))UAF_GitHub_Updater::instance();}
  }
  public function types(){
@@ -184,13 +184,13 @@ final class UA_Forms {
   echo '</div>';wp_reset_postdata();
  }
  public function bulk_delete_submissions(){
-  if(!current_user_can('manage_options'))wp_die('Forbidden');
+  if(!current_user_can('manage_options'))wp_die(esc_html(uaf_t('Недостатньо прав.', 'You do not have permission to perform this action.')), '', array('response' => 403));
   check_admin_referer('uaf_bulk_delete_submissions');
   foreach((array)($_POST['submission_ids']??array()) as $id){$id=absint($id);$post=get_post($id);if($post&&$post->post_type===self::SUBMISSION){UAF_Mailer::delete_submission_files($id);wp_delete_post($id,true);}}
   wp_safe_redirect(admin_url('admin.php?page=uaf-submissions&deleted=1'));exit;
  }
  public function export_submissions(){
-  if(!current_user_can('manage_options'))wp_die('Forbidden');
+  if(!current_user_can('manage_options'))wp_die(esc_html(uaf_t('Недостатньо прав.', 'You do not have permission to perform this action.')), '', array('response' => 403));
   check_admin_referer('uaf_export_submissions');
   $form_filter=absint($_GET['form_id']??0);$search=sanitize_text_field(wp_unslash($_GET['s']??''));
   $meta_query=array();if($form_filter)$meta_query[]=array('key'=>'_uaf_form_id','value'=>$form_filter,'compare'=>'=');if($search)$meta_query[]=array('key'=>'_uaf_data','value'=>$search,'compare'=>'LIKE');
@@ -267,7 +267,7 @@ final class UA_Forms {
   echo ob_get_clean();
  }
  public function save_settings(){
-  if(!current_user_can('manage_options'))wp_die('Forbidden');
+  if(!current_user_can('manage_options'))wp_die(esc_html(uaf_t('Недостатньо прав.', 'You do not have permission to perform this action.')), '', array('response' => 403));
   check_admin_referer('uaf_settings');
   $email=sanitize_email(wp_unslash($_POST['email']??get_option('admin_email')));
   if(!is_email($email))$email=get_option('admin_email');
@@ -280,7 +280,7 @@ final class UA_Forms {
   wp_safe_redirect(admin_url('admin.php?page=uaf-settings&updated=1'));exit;
  }
  public function check_updates(){
-  if(!current_user_can('manage_options'))wp_die('Forbidden');
+  if(!current_user_can('manage_options'))wp_die(esc_html(uaf_t('Недостатньо прав.', 'You do not have permission to perform this action.')), '', array('response' => 403));
   check_admin_referer('uaf_check_updates');
   if(!class_exists('UAF_GitHub_Updater')){wp_safe_redirect(admin_url('admin.php?page=uaf-settings&uaf_update_check=unavailable'));exit;}
   $manifest=UAF_GitHub_Updater::instance()->check_now();
@@ -288,7 +288,7 @@ final class UA_Forms {
   wp_safe_redirect(add_query_arg('uaf_update_check',$status,admin_url('admin.php?page=uaf-settings')));exit;
  }
  public function refresh_projects(){
-  if(!current_user_can('manage_options'))wp_die('Forbidden');
+  if(!current_user_can('manage_options'))wp_die(esc_html(uaf_t('Недостатньо прав.', 'You do not have permission to perform this action.')), '', array('response' => 403));
   check_admin_referer('uaf_refresh_projects');
   $result=UAF_Integrations::refresh_projects();
   $status=is_wp_error($result)?'error':'refreshed';
