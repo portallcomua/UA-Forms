@@ -211,6 +211,7 @@ final class UAF_Mailer {
         $visitor_email = '';
         $project_name = '';
         $subscription_email = '';
+        $subscription_status = '';
 
         foreach ($schema['blocks'] as $block) {
             foreach ($block['fields'] as $field) {
@@ -342,6 +343,7 @@ final class UAF_Mailer {
             if (is_wp_error($subscribed)) {
                 wp_send_json_error(array('message' => $subscribed->get_error_message()));
             }
+            $subscription_status = $subscribed === 'pending' ? 'pending' : 'active';
         }
 
         $sent = self::send($form_id, $data, $attachments, $reply_to, array(
@@ -367,7 +369,7 @@ final class UAF_Mailer {
 
         $settings = self::get_form_settings($form_id);
         $message = $settings['success_message'];
-        if ($subscription_email !== '') {
+        if ($subscription_status === 'pending') {
             $message .= ' ' . uaf_t('Перевірте пошту та підтвердіть підписку.', 'Check your inbox and confirm your subscription.');
         }
         wp_send_json_success(array('message' => $message));
