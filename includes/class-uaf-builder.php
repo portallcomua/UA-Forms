@@ -67,7 +67,7 @@ final class UAF_Builder {
     public static function save_template() {
         check_ajax_referer('uaf_admin', 'nonce');
         if (!current_user_can('manage_options')) {
-            wp_send_json_error(array('message' => 'Forbidden'), 403);
+            wp_send_json_error(array('message' => uaf_t('Недостатньо прав.', 'Forbidden.')), 403);
         }
         $title = sanitize_text_field(wp_unslash($_POST['title'] ?? 'My template'));
         $schema = UAF_Schema::normalize(json_decode(wp_unslash($_POST['schema'] ?? '[]'), true));
@@ -90,7 +90,7 @@ final class UAF_Builder {
         $id = absint($_POST['id'] ?? 0);
         $template = get_post($id);
         if (!$template || $template->post_type !== 'uaf_template') {
-            wp_send_json_error(array('message' => 'Template not found'), 404);
+            wp_send_json_error(array('message' => uaf_t('Шаблон не знайдено.', 'Template not found.')), 404);
         }
         $schema = UAF_Schema::normalize(get_post_meta($id, '_uaf_schema', true));
         wp_send_json_success(array(
@@ -169,7 +169,7 @@ final class UAF_Builder {
         $post_type = sanitize_key(wp_unslash($_POST['post_type'] ?? 'post'));
         $taxonomies = array('post' => 'category', 'product' => 'product_cat', 'hp_listing' => 'hp_listing_category');
         if (!isset($taxonomies[$post_type])) {
-            wp_send_json_error(array('message' => 'Invalid source'), 400);
+            wp_send_json_error(array('message' => uaf_t('Непідтримуване джерело категорій.', 'Invalid category source.')), 400);
         }
         $taxonomy = $taxonomies[$post_type];
         if (!taxonomy_exists($taxonomy)) {
