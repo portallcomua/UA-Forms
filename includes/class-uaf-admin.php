@@ -263,7 +263,7 @@ final class UA_Forms {
   $items=get_posts($args);$columns=array('Date','Form');$rows=array();
   foreach($items as $item){$data=get_post_meta($item->ID,'_uaf_data',true);$data=is_array($data)?$data:array();$columns=array_unique(array_merge($columns,array_keys($data)));$rows[]=array($item,$data);}
   nocache_headers();header('Content-Type: text/csv; charset=UTF-8');header('Content-Disposition: attachment; filename=ua-forms-submissions-'.gmdate('Y-m-d').'.csv');
-  $out=fopen('php://output','w');fwrite($out,"\xEF\xBB\xBF");fputcsv($out,$columns);
+  $out=fopen('php://output','w');fwrite($out,"\xEF\xBB\xBF");$safe_columns=array_map(function($column){return self::csv_safe_value($column);},$columns);fputcsv($out,$safe_columns);
   foreach($rows as $row){$line=array();foreach($columns as $column){if($column==='Date')$value=get_the_date('Y-m-d H:i',$row[0]);elseif($column==='Form')$value=get_post_meta($row[0]->ID,'_uaf_form_title',true);else{$value=$row[1][$column]??'';$value=is_array($value)?implode(', ',$value):(string)$value;}$line[]=self::csv_safe_value($value);}fputcsv($out,$line);}
   fclose($out);exit;
  }
