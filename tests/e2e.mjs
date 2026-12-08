@@ -20,6 +20,8 @@ try {
   await page.locator('.uaf-block').first().locator('.uaf-block-cells-count').selectOption('2');
 
   const dragMouse = async (source, target) => {
+    await source.scrollIntoViewIfNeeded();
+    await target.scrollIntoViewIfNeeded();
     const from = await source.boundingBox();
     const to = await target.boundingBox();
     if (!from || !to) throw new Error('Drag source or target is not visible.');
