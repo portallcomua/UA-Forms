@@ -32,7 +32,7 @@ final class UAF_PayBox {
         $settings = self::settings();
         $mode = sanitize_key($settings['uapm_mode'] ?? 'auto');
 
-        if ($mode === 'external') {
+        if (!in_array($mode, array('auto', 'local'), true)) {
             return false;
         }
 
@@ -76,7 +76,7 @@ final class UAF_PayBox {
     }
 
     public static function register_local_service() {
-        if (!is_admin() || !self::local_api_available()) {
+        if (!is_admin() || !self::uses_local_api()) {
             return;
         }
 
