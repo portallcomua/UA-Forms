@@ -36,7 +36,9 @@ jobs:
           cp -R assets includes dist/pro/ua-forms/
           if [ -d languages ]; then cp -R languages dist/pro/ua-forms/; fi
           node scripts/build-wporg.js
+          php -l dist/pro/ua-forms/ua-forms.php
           php -l dist/wporg/ua-forms/ua-forms.php
+          find dist/pro/ua-forms/includes dist/wporg/ua-forms/includes -name '*.php' -print0 | xargs -0 -r -n1 php -l
           node --check dist/wporg/ua-forms/assets/admin.js
           node --check dist/wporg/ua-forms/assets/builder-v2.js
           node --check dist/wporg/ua-forms/assets/front.js
