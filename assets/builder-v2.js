@@ -282,10 +282,14 @@ function renderSettings(){
  const $box=$('#uaf-form-settings');if(!$box.length)return;
  settings.subscription=settings.subscription||{post_type:'post',taxonomy:'category',term_ids:[]};
  const hasSubscription=schema.blocks.some(b=>b.fields.some(f=>f.type==='subscription'));
+ const hasProjectSelect=schema.blocks.some(b=>b.fields.some(f=>f.type==='project_select'));
  let h='<label>'+tr('Recipient email','Email отримувача')+'<input id="uaf-setting-email" type="email" value="'+esc(settings.email||'')+'" placeholder="'+tr('Use global default','За замовчуванням — глобальний email')+'"></label>';
  h+='<label>'+tr('Email subject','Тема листа')+'<input id="uaf-setting-subject" value="'+esc(settings.subject||'New message from {form_title}')+'"></label><small>{form_title}, {project}, {name}, {email}</small>';
  h+='<label>'+tr('Submit button text','Текст кнопки відправки')+'<input id="uaf-setting-submit" value="'+esc(settings.submit_label||'')+'"></label>';
  h+='<label>'+tr('Success message','Повідомлення після відправки')+'<textarea id="uaf-setting-success">'+esc(settings.success_message||'')+'</textarea></label>';
+ if(hasProjectSelect){
+  h+='<hr><h3>'+tr('UA Project Manager','UA Project Manager')+'</h3><p>'+tr('Refresh the active project list used by the support form.','Оновіть список активних проєктів для форми саппорту.')+'</p><button type="button" class="button" id="uaf-refresh-projects">'+tr('Refresh project list','Оновити список проєктів')+'</button> <span id="uaf-project-refresh-status" role="status"></span>';
+ }
  if(hasSubscription){
   const source=settings.subscription.post_type||'post';
   h+='<hr><h3>'+tr('Subscription source','Джерело підписки')+'</h3><label><select id="uaf-sub-source"><option value="post" '+(source==='post'?'selected':'')+'>WordPress — '+tr('posts','записи')+'</option><option value="product" '+(source==='product'?'selected':'')+'>WooCommerce — '+tr('products','товари')+'</option><option value="hp_listing" '+(source==='hp_listing'?'selected':'')+'>HivePress — '+tr('listings','оголошення')+'</option></select></label><div id="uaf-sub-terms"><small>'+tr('Loading categories…','Завантаження категорій…')+'</small></div>';
@@ -314,6 +318,15 @@ function loadSubscriptionTerms(){
   $('.uaf-sub-term').on('change',function(){settings.subscription.term_ids=$('.uaf-sub-term:checked').map(function(){return Number(this.value);}).get();$('#uaf-sub-all').prop('checked',settings.subscription.term_ids.length===0);});
  });
 }
+$(document).on('click','#uaf-refresh-projects',function(){
+ const button=$(this),status=$('#uaf-project-refresh-status');
+ button.prop('disabled',true);status.text(tr('Refreshing…','Оновлення…'));
+ $.post(UAFAdmin.ajax,{action:'uaf_refresh_projects',nonce:UAFAdmin.nonce}).done(r=>{
+  if(!r.success){status.text(r.data?.message||tr('Could not refresh projects.','Не вдалося оновити проєкти.'));return;}
+  status.text(r.data.message||tr('Project list refreshed.','Список проєктів оновлено.'));
+  refreshDependencyNotices();
+ }).fail(xhr=>status.text(xhr.responseJSON?.data?.message||tr('Could not refresh projects.','Не вдалося оновити проєкти.'))).always(()=>button.prop('disabled',false));
+});
 $(document).on('change','#uaf-sub-source',function(){
  const map={post:'category',product:'product_cat',hp_listing:'hp_listing_category'};
  settings.subscription={post_type:this.value,taxonomy:map[this.value],term_ids:[]};
