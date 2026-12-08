@@ -10,7 +10,7 @@ final class UA_Forms {
 	const OPT        = 'uaf_settings';
 	private static $instance;
 	public static function instance() {
-		return self::$instance ?: self::$instance = new self();}
+		if ( ! self::$instance ) {\n\t\t\tself::$instance = new self();\n\t\t}\n\t\treturn self::$instance;\n\t}
 	private function __construct() {
 		add_action( 'init', array( $this, 'types' ) );
 		add_action( 'init', array( $this, 'seed_default_templates' ), 40 );
@@ -174,7 +174,7 @@ final class UA_Forms {
 	}
 	private function raw_schema( $id ) {
 		$v = get_post_meta( $id, '_uaf_schema', true );
-		return UAF_Schema::normalize( $v, get_post_meta( $id, '_uaf_columns', true ) ?: 2 );
+		$columns = absint( get_post_meta( $id, '_uaf_columns', true ) );\n\t\tif ( ! $columns ) {\n\t\t\t$columns = 2;\n\t\t}\n\t\treturn UAF_Schema::normalize( $v, $columns );
 	}
 	public function handle_use_template() {
 		if ( ! is_admin() || ! isset( $_GET['page'] ) || sanitize_key( wp_unslash( $_GET['page'] ) ) !== 'ua-forms' || ! isset( $_GET['use_template'] ) || isset( $_GET['edit_template'] ) || isset( $_GET['form'] ) ) {
