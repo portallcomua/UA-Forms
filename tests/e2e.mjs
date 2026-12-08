@@ -27,25 +27,19 @@ try {
   const secondBlockId = blockIds[1];
   await page.locator('.uaf-block').first().locator('.uaf-block-cells-count').selectOption('2');
 
-  const dragMouse = async (source, target) => {
+  const drag = async (source, target) => {
     await source.scrollIntoViewIfNeeded();
     await target.scrollIntoViewIfNeeded();
-    const from = await source.boundingBox();
-    const to = await target.boundingBox();
-    if (!from || !to) throw new Error('Drag source or target is not visible.');
-    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 12 });
-    await page.mouse.up();
+    await source.dragTo(target);
   };
 
-  await dragMouse(
-    page.locator('.uaf-palette-item[data-type="phone"] > span').first(),
+  await drag(
+    page.locator('.uaf-palette-item[data-type="phone"]'),
     page.locator('.uaf-block[data-block-id="' + firstBlockId + '"] .uaf-cell-canvas[data-cell="1"]')
   );
   await page.locator('.uaf-field-card').nth(2).waitFor();
 
-  await dragMouse(
+  await drag(
     page.locator('.uaf-block[data-block-id="' + firstBlockId + '"] .uaf-field-handle').first(),
     page.locator('.uaf-block[data-block-id="' + secondBlockId + '"] .uaf-cell-canvas[data-cell="0"]')
   );
