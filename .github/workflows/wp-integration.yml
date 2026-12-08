@@ -18,15 +18,6 @@ jobs:
           node-version: 20
       - name: Start WordPress 6.0 on PHP 7.4
         run: npx --yes @wordpress/env start
-      - name: Install WordPress
-        run: >
-          npx --yes @wordpress/env run cli wp core install
-          --url=http://localhost:8888
-          --title="UA Forms Integration"
-          --admin_user=admin
-          --admin_password=password
-          --admin_email=admin@example.test
-          --skip-email
       - name: Activate UA Forms
         run: npx --yes @wordpress/env run cli wp plugin activate ua-forms
       - name: Run integration tests
