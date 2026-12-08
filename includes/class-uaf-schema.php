@@ -34,6 +34,7 @@ final class UAF_Schema {
 
         $blocks = array();
         $fields = array();
+        $seen_keys = array();
         $block_index = 1;
         foreach (array_slice($schema, 0, 100) as $field) {
             if (!is_array($field)) {
@@ -53,7 +54,7 @@ final class UAF_Schema {
                 continue;
             }
             $field['cell'] = 0;
-            $fields[] = self::normalize_field($field, 1);
+            $fields[] = self::normalize_field($field, 1, $seen_keys);
         }
         $blocks[] = array(
             'id' => 'b_' . $block_index,
@@ -77,6 +78,7 @@ final class UAF_Schema {
     private static function normalize_blocks($blocks) {
         $normalized = array();
         $seen_ids = array();
+        $seen_keys = array();
         $field_count = 0;
 
         foreach (array_slice($blocks, 0, 50) as $block_index => $block) {
@@ -100,7 +102,7 @@ final class UAF_Schema {
                 if ($field_count >= 100 || !is_array($field)) {
                     break;
                 }
-                $fields[] = self::normalize_field($field, $cells);
+                $fields[] = self::normalize_field($field, $cells, $seen_keys);
                 $field_count++;
             }
 
@@ -136,16 +138,22 @@ final class UAF_Schema {
      * @param int   $cells Number of cells in the containing block.
      * @return array
      */
-    private static function normalize_field($field, $cells) {
+    private static function normalize_field($field, $cells, &$seen_keys) {
         $type = sanitize_key($field['type'] ?? 'text');
         if (!in_array($type, self::FIELD_TYPES, true)) {
             $type = 'text';
         }
 
-        $key = sanitize_key($field['key'] ?? '');
+        $key = strtolower(preg_replace('/[^a-zA-Z0-9_]/', '', (string) ($field['key'] ?? '')));
         if (!$key) {
             $key = 'field_' . strtolower(wp_generate_password(8, false, false));
         }
+        $base_key = $key;
+        $suffix = 2;
+        while (isset($seen_keys[$key])) {
+            $key = $base_key . '_' . $suffix++;
+        }
+        $seen_keys[$key] = true;
 
         $options = array();
         foreach (array_slice((array) ($field['options'] ?? array()), 0, 100) as $option) {
