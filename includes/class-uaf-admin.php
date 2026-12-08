@@ -10,6 +10,7 @@ final class UA_Forms {
   add_action('init',[$this,'seed_default_templates'],40);
   add_action('init',array('UAF_Widget','register_block'));
   add_action('widgets_init',array('UAF_Widget','register_widget'));
+  add_action('admin_init',[$this,'handle_use_template'],1);
   add_action('admin_menu',[$this,'menu']);
   add_action('admin_enqueue_scripts',[$this,'admin_assets']);
   add_action('wp_enqueue_scripts',[$this,'front_register']);
@@ -74,30 +75,32 @@ final class UA_Forms {
   $v=get_post_meta($id,'_uaf_schema',true);
   return UAF_Schema::normalize($v,get_post_meta($id,'_uaf_columns',true)?:2);
  }
+ public function handle_use_template(){
+  if(!is_admin()||!isset($_GET['page'])||sanitize_key(wp_unslash($_GET['page']))!=='ua-forms'||!isset($_GET['use_template'])||isset($_GET['edit_template'])||isset($_GET['form']))return;
+  if(!current_user_can('manage_options'))return;
+  $template_id=absint($_GET['use_template']);
+  check_admin_referer('uaf_use_template_'.$template_id);
+  $source=get_post($template_id);
+  if(!$source||$source->post_type!==self::TEMPLATE){
+   wp_die(esc_html(uaf_t('Шаблон не знайдено.','Template not found.')), '', array('response'=>404));
+  }
+  $new_id=wp_insert_post(array(
+   'post_type'=>self::FORM,
+   'post_status'=>'publish',
+   'post_title'=>$source->post_title,
+  ),true);
+  if(is_wp_error($new_id)){
+   wp_die(esc_html($new_id->get_error_message()), '', array('response'=>500));
+  }
+  update_post_meta($new_id,'_uaf_schema',UAF_Schema::normalize(get_post_meta($template_id,'_uaf_schema',true)));
+  update_post_meta($new_id,'_uaf_form_settings',UAF_Mailer::sanitize_settings(get_post_meta($template_id,'_uaf_form_settings',true)));
+  update_post_meta($new_id,'_uaf_columns',2);
+  wp_safe_redirect(add_query_arg(array('page'=>'ua-forms','form'=>(int)$new_id,'uaf_created_from_template'=>1),admin_url('admin.php')));
+  exit;
+ }
  public function builder(){
   if(!current_user_can('manage_options'))return;
   $id=absint($_GET['form']??0);
-  if(isset($_GET['use_template'])&&!isset($_GET['edit_template'])&&!$id){
-   $use_template_id=absint($_GET['use_template']);
-   check_admin_referer('uaf_use_template_'.$use_template_id);
-   $source=get_post($use_template_id);
-   if(!$source||$source->post_type!==self::TEMPLATE){
-    wp_die(esc_html(uaf_t('Шаблон не знайдено.','Template not found.')), '', array('response'=>404));
-   }
-   $new_id=wp_insert_post(array(
-    'post_type'=>self::FORM,
-    'post_status'=>'publish',
-    'post_title'=>$source->post_title,
-   ),true);
-   if(is_wp_error($new_id)){
-    wp_die(esc_html($new_id->get_error_message()), '', array('response'=>500));
-   }
-   update_post_meta($new_id,'_uaf_schema',UAF_Schema::normalize(get_post_meta($use_template_id,'_uaf_schema',true)));
-   update_post_meta($new_id,'_uaf_form_settings',UAF_Mailer::sanitize_settings(get_post_meta($use_template_id,'_uaf_form_settings',true)));
-   update_post_meta($new_id,'_uaf_columns',2);
-   wp_safe_redirect(add_query_arg(array('page'=>'ua-forms','form'=>(int)$new_id,'uaf_created_from_template'=>1),admin_url('admin.php')));
-   exit;
-  }
   $template_id=absint($_GET['edit_template']??$_GET['use_template']??0);
   $template_post=$template_id?get_post($template_id):null;
   if(!$template_post||$template_post->post_type!==self::TEMPLATE)$template_post=null;
