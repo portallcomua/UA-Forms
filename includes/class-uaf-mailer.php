@@ -366,7 +366,8 @@ final class UAF_Mailer {
                     if ((!empty($field['min']) && $value < $field['min']) || (!empty($field['max']) && $value > $field['max'])) wp_send_json_error(array('message' => sprintf(uaf_t('Дата в полі «%s» поза дозволеним діапазоном.', 'The date in “%s” is outside the allowed range.'), $field['label'])));
                 } elseif ($type === 'number' || $type === 'calculator') {
                     $number = (float) $value;
-                    if ($number < (float) ($field['min'] ?? 0) || $number > (float) ($field['max'] ?? 100000) || abs((($number - (float) ($field['min'] ?? 0)) / max(0.001, (float) ($field['step'] ?? 1))) - round(($number - (float) ($field['min'] ?? 0)) / max(0.001, (float) ($field['step'] ?? 1)))) > 0.000001) {
+                    $step_invalid = $type === 'number' && abs((($number - (float) ($field['min'] ?? 0)) / max(0.001, (float) ($field['step'] ?? 1))) - round(($number - (float) ($field['min'] ?? 0)) / max(0.001, (float) ($field['step'] ?? 1)))) > 0.000001;
+                    if ($number < (float) ($field['min'] ?? 0) || $number > (float) ($field['max'] ?? 100000) || $step_invalid) {
                         wp_send_json_error(array('message' => sprintf(uaf_t('Значення поля «%s» поза дозволеним діапазоном.', 'The value in “%s” is outside the allowed range.'), $field['label'])));
                     }
                 } elseif ($type === 'project_select') {
