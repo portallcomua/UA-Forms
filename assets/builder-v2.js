@@ -108,7 +108,7 @@ function render(){
 function initSortables(){
  $('#uaf-fields').sortable({items:'>.uaf-block',handle:'.uaf-block-handle',cancel:'.uaf-block-header input,.uaf-block-header select,.uaf-cell-canvas,.uaf-field-card',update:syncDom});
  $('.uaf-cell-canvas').sortable({connectWith:'.uaf-cell-canvas',items:'>.uaf-field-card',handle:'.uaf-field-handle',placeholder:'uaf-sort-placeholder',update:function(){syncDom();renderProperties();}});
- $('.uaf-palette-item').draggable({helper:'clone',appendTo:'body',zIndex:100000,revert:'invalid'});
+ $('.uaf-palette-item').draggable({cancel:false,helper:'clone',appendTo:'body',zIndex:100000,revert:'invalid',distance:5});
  $('.uaf-cell-canvas').droppable({accept:'.uaf-palette-item',greedy:true,drop:function(e,ui){const blockId=$(this).closest('.uaf-block').data('block-id');addField(ui.draggable.data('type'),blockId,Number($(this).data('cell')));}});
 }
 function renderProperties(){
