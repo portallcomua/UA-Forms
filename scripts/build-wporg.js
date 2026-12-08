@@ -52,7 +52,7 @@ php = php.replace(
   ''
 );
 
-if (/upb_register_service|upb_check_user_premium|UAPM\\\\PayBox|class-uaf-github-updater|uaf_pro_user_id|allowed_install|uaf_free_site/.test(php)) {
+if (/upb_register_service|upb_check_user_premium|UAPM\\PayBox|class-uaf-github-updater|uaf_pro_user_id|allowed_install|uaf_free_site/.test(php)) {
   fail('paid checkout, private updater, or hostname lock remained in Free PHP');
 }
 
