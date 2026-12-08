@@ -24,14 +24,16 @@ function validateCheckboxGroups(root){
  return true;
 }
 function setupImagePreviews(form){
+ const urls=[];
  form.querySelectorAll('input[type=file][data-uaf-image]').forEach(input=>{
   input.addEventListener('change',()=>{
    const box=input.closest('.uaf-item')?.querySelector('.uaf-image-preview');if(!box)return;
    box.innerHTML='';
    const file=input.files&&input.files[0];if(!file||!file.type.startsWith('image/'))return;
-   const image=document.createElement('img');image.alt=t('Selected image preview','Попередній перегляд зображення');image.src=URL.createObjectURL(file);box.appendChild(image);
+   const image=document.createElement('img');image.alt=t('Selected image preview','Попередній перегляд зображення');image.src=URL.createObjectURL(file);urls.push(image.src);box.appendChild(image);
   });
  });
+ form.addEventListener('reset',()=>setTimeout(()=>{form.querySelectorAll('.uaf-image-preview').forEach(box=>box.innerHTML='');urls.forEach(url=>URL.revokeObjectURL(url));},0));
 }
 function updateMessenger(input){
  const link=input.closest('.uaf-item')?.querySelector('[data-uaf-messenger]');if(!link)return;
@@ -54,6 +56,7 @@ function setupMessengerLinks(form){
   input.addEventListener('input',()=>updateMessenger(input));
   link.addEventListener('click',e=>{if(link.getAttribute('aria-disabled')==='true'||link.getAttribute('href')==='#')e.preventDefault();});
  });
+ form.addEventListener('reset',()=>setTimeout(()=>form.querySelectorAll('[data-uaf-messenger]').forEach(link=>{const input=link.closest('.uaf-item')?.querySelector('input');if(input)updateMessenger(input);}),0));
 }
 function setupWizard(form){
  const grid=form.querySelector('.uaf-form-grid');if(!grid||!grid.querySelector('[data-page-break]'))return;
