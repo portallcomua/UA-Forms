@@ -47,6 +47,7 @@ final class UA_Forms {
   add_action('wp_ajax_uaf_template_load',[$this,'load_template']);
   add_action('wp_ajax_uaf_submit',[$this,'submit']); add_action('wp_ajax_nopriv_uaf_submit',[$this,'submit']);
   add_action('admin_post_uaf_settings',[$this,'save_settings']);
+  add_action('admin_post_uaf_refresh_projects',[$this,'refresh_projects']);
   add_action('admin_post_uaf_refresh_price',[$this,'refresh_price']);
   add_action('uapm_pro_access_changed',[$this,'uapm_access_changed'],10,5);
   add_filter('plugin_action_links_'.plugin_basename(__FILE__),[$this,'action_links']);
@@ -139,7 +140,7 @@ final class UA_Forms {
   ];
   return strtr($html,$map);
  }
- private function settings_data(){ $s=get_option(self::OPT,[]);return wp_parse_args(is_array($s)?$s:[],['email'=>get_option('admin_email')]);}
+ private function settings_data(){ $s=get_option(self::OPT,[]);return wp_parse_args(is_array($s)?$s:[],['email'=>get_option('admin_email'),'uapm_mode'=>'auto','uapm_hub_url'=>'https://uaserver.pp.ua']);}
  private function forms(){return get_posts(['post_type'=>self::FORM,'post_status'=>'publish','numberposts'=>-1]);}
  private function schema($id){
   $v=get_post_meta($id,'_uaf_schema',true);
@@ -179,6 +180,7 @@ final class UA_Forms {
   $templates=get_posts(['post_type'=>self::TEMPLATE,'numberposts'=>-1,'post_status'=>'publish']);
   ?>
   <div class="wrap uaf-admin"><h1>UA Forms <small>v<?php echo esc_html(UAF_VERSION); ?></small></h1>
+  <?php if($id): foreach(UAF_Integrations::check_dependencies($this->raw_schema($id)) as $dependency): ?><div class="notice notice-warning"><p><?php echo esc_html($dependency['message']); ?> <a href="<?php echo esc_url($dependency['install_url']); ?>"><?php echo esc_html($this->message('Install / connect','Встановити / підключити')); ?></a> · <a href="<?php echo esc_url($dependency['url']); ?>" target="_blank" rel="noopener"><?php echo esc_html($this->message('Details','Детальніше')); ?></a></p></div><?php endforeach; endif; ?>
   <div class="uaf-toolbar"><label>Form name <input id="uaf-title" value="<?php echo esc_attr($post?$post->post_title:'New form'); ?>"></label><button class="button button-primary" id="uaf-save">Save form</button><button class="button" id="uaf-preview">Preview</button><button class="button" id="uaf-save-template">Save as template</button><span id="uaf-status" role="status"></span></div>
   <div class="uaf-builder"><aside class="uaf-panel"><h2>Fields</h2><p>Click a field or drag it to the form. The ? icon explains each field.</p><div id="uaf-palette">
   <?php foreach(['text'=>'Text','textarea'=>'Text area','email'=>'Email','phone'=>'Phone','number'=>'Number','url'=>'Website','radio'=>'Radio buttons','checkbox'=>'Checkboxes','select'=>'Dropdown','date'=>'Date','file'=>'File upload','image'=>'Image upload','editor'=>'Rich text','image_display'=>'Image block','viber'=>'Viber','telegram'=>'Telegram','heading'=>'Heading','paragraph'=>'Text block','divider'=>'Divider','calculator'=>'Calculator (Pro)','pagebreak'=>'New page (Pro)','subscription'=>'Email subscription'] as $k=>$v):?><button class="uaf-palette-item" data-type="<?php echo esc_attr($k); ?>" type="button"><span><?php echo esc_html($v); ?></span><span class="uaf-palette-help" title="<?php echo esc_attr($k==='heading'?'Section title; no visitor input.':($k==='divider'?'Horizontal separator; no visitor input.':($k==='subscription'?'Email confirmation and notifications about new posts.':'Add this field to your form.'))); ?>" aria-label="Help">?</span><?php if(in_array($k,['calculator','pagebreak'],true))echo ' <em>PRO</em>';?></button><?php endforeach;?>
@@ -230,6 +232,16 @@ final class UA_Forms {
   echo '<div class="uaf-item" style="--uaf-width:'.$w.'%;--uaf-height:'.$h.'px"><label>'.esc_html($f['label']).(!empty($f['required'])?' <span>*</span>':'').'</label>';
   $ph=esc_attr($f['placeholder']);$val=esc_attr($f['default']);
   if($t==='editor'){wp_editor($f['default'],'uaf_editor_'.$k,['textarea_name'=>$n,'textarea_rows'=>6,'media_buttons'=>false,'teeny'=>true,'quicktags'=>true,'tinymce'=>true]);}elseif($t==='subscription')echo '<input type="email" name="'.esc_attr($n).'" value="'.$val.'" placeholder="'.($ph?:esc_attr($this->message('Your email address','Ваша електронна адреса'))).'" autocomplete="email" '.$req.'>';
+  elseif($t==='project_select'){
+   $projects=UAF_Integrations::get_projects();
+   if(is_wp_error($projects)){
+    if(current_user_can('manage_options'))echo '<p class="uaf-dependency-warning">'.esc_html($projects->get_error_message()).' <a href="'.esc_url(admin_url('admin.php?page=uaf-settings')).'">'.esc_html($this->message('Open settings','Відкрити налаштування')).'</a></p>';
+   }else{
+    echo '<select name="'.esc_attr($n).'" '.$req.'><option value="">'.esc_html($this->message('Choose a project…','Оберіть проєкт…')).'</option>';
+    foreach($projects as $project)echo '<option value="'.(int)$project['id'].'">'.esc_html($project['name']).'</option>';
+    echo '</select>';
+   }
+  }
   elseif($t==='textarea')echo '<textarea name="'.esc_attr($n).'" placeholder="'.$ph.'" '.$req.'>'.esc_textarea($f['default']).'</textarea>';
   elseif(in_array($t,['radio','checkbox'],true)){foreach($f['options'] as $o)echo '<label class="uaf-choice"><input type="'.($t==='radio'?'radio':'checkbox').'" name="'.esc_attr($n).($t==='checkbox'?'[]':'').'" value="'.esc_attr($o).'" '.$req.'> '.esc_html($o).'</label>';}
   elseif($t==='select'){echo '<select name="'.esc_attr($n).'" '.$req.'><option value="">Choose…</option>';foreach($f['options'] as $o)echo '<option value="'.esc_attr($o).'">'.esc_html($o).'</option>';echo '</select>';}
@@ -348,15 +360,50 @@ final class UA_Forms {
   wp_send_json_success(['message'=>UAF_Mailer::get_form_settings($id)['success_message']]);
  }
  public function settings(){
-  if(!current_user_can('manage_options'))return;ob_start();$s=$this->settings_data();$price=$this->get_price();$pro=$this->is_pro();$privat_url=$this->privat_checkout_url();?>
-  <div class="wrap uaf-admin"><h1>UA Forms — Settings</h1><form method="post" action="<?php echo esc_url(admin_url('admin-post.php'));?>"><?php wp_nonce_field('uaf_settings');?><input type="hidden" name="action" value="uaf_settings"><h2>Email delivery</h2><table class="form-table"><tr><th>Notification email</th><td><input class="regular-text" type="email" name="email" value="<?php echo esc_attr($s['email']);?>" required><p class="description">Uses WordPress wp_mail(). No additional form plugin or mail API is required. Actual delivery depends on your hosting mail service.</p></td></tr></table><h2>UA Project Manager / Freemius</h2><div class="notice notice-info inline"><p>Оплата, ціна, Product ID, Plan ID та ключі Freemius налаштовуються централізовано в <b>UA Project Manager → Pay Box → Послуги → UA Forms</b>. SDK та дублювання платіжних налаштувань у цьому плагіні не потрібні. Підписані Freemius webhooks і перевірку Pro-ліцензії виконує Pay Box.</p></div><p><button class="button button-primary">Save settings</button></p></form>
-  <hr><h2>Plan and upgrade</h2><div class="uaf-pro-card"><h3><?php echo $pro?'UA Forms Pro active':'UA Forms Free';?></h3><p>Free: visual form builder, reusable templates, email notifications, contact fields and spam protection. Free target policy: one production website plus localhost. Central activation across separate WordPress installations is not connected yet; the current hostname lock is local to this installation.</p><p>Pro: unlimited websites, calculator fields and multi-page forms.</p><p><b>Price:</b> <?php echo $price?esc_html($this->format_price($price)):'Not synced — configure the UA Forms service in UA Project Manager → Pay Box → Services.';?></p><a class="button button-primary" href="<?php echo esc_url($this->upgrade_url());?>" target="_blank" rel="noopener">Upgrade to Pro — Freemius</a> <?php if($privat_url): ?><a class="button" href="<?php echo esc_url($privat_url);?>" target="_blank" rel="noopener noreferrer">Pay via Privat Konvert</a><?php endif; ?> <a class="button" href="<?php echo esc_url(wp_nonce_url(admin_url('admin-post.php?action=uaf_refresh_price'),'uaf_refresh_price'));?>">Refresh price</a></div></div><?php
+  if(!current_user_can('manage_options'))return;
+  $s=$this->settings_data();
+  $projects=UAF_Integrations::get_projects();
+  ob_start();?>
+  <div class="wrap uaf-admin"><h1><?php echo esc_html($this->message('UA Forms — Settings','UA Forms — Налаштування')); ?></h1>
+  <form method="post" action="<?php echo esc_url(admin_url('admin-post.php'));?>">
+   <?php wp_nonce_field('uaf_settings'); ?><input type="hidden" name="action" value="uaf_settings">
+   <h2><?php echo esc_html($this->message('Email delivery','Надсилання email')); ?></h2>
+   <table class="form-table"><tr><th><label for="uaf-default-email"><?php echo esc_html($this->message('Default recipient email','Email отримувача за замовчуванням')); ?></label></th><td>
+   <input id="uaf-default-email" class="regular-text" type="email" name="email" value="<?php echo esc_attr($s['email']); ?>" required>
+   <p class="description"><?php echo esc_html($this->message('Used when a form has no individual recipient email.','Використовується, якщо для конкретної форми не задано окремий email.')); ?></p>
+   </td></tr></table>
+   <h2><?php echo esc_html($this->message('UA Project Manager connection','Підключення до UA Project Manager')); ?></h2>
+   <fieldset><label><input type="radio" name="uapm_mode" value="auto" <?php checked($s['uapm_mode'],'auto'); ?>> <?php echo esc_html($this->message('Auto / local','Авто / локально')); ?></label><br>
+   <label><input type="radio" name="uapm_mode" value="local" <?php checked($s['uapm_mode'],'local'); ?>> <?php echo esc_html($this->message('Local UA Project Manager','UA Project Manager на цьому сайті')); ?></label><br>
+   <label><input type="radio" name="uapm_mode" value="remote" <?php checked($s['uapm_mode'],'remote'); ?>> <?php echo esc_html($this->message('External site (REST API)','Зовнішній сайт (REST API)')); ?></label></fieldset>
+   <table class="form-table"><tr><th><label for="uaf-hub-url"><?php echo esc_html($this->message('Hub URL','Адреса хабу')); ?></label></th><td><input id="uaf-hub-url" class="regular-text" type="url" name="uapm_hub_url" value="<?php echo esc_attr($s['uapm_hub_url']); ?>" placeholder="https://uaserver.pp.ua"><p class="description">GET /wp-json/uapm/v1/projects</p></td></tr></table>
+   <p><button class="button button-primary"><?php echo esc_html($this->message('Save settings','Зберегти налаштування')); ?></button></p>
+  </form>
+  <hr><h2><?php echo esc_html($this->message('Project list status','Стан списку проєктів')); ?></h2>
+  <?php if(is_wp_error($projects)): ?><div class="notice notice-warning inline"><p><?php echo esc_html($projects->get_error_message()); ?></p></div><?php else: ?><p><?php echo esc_html(sprintf($this->message('%d active projects loaded.','Завантажено активних проєктів: %d.'),count($projects))); ?></p><?php endif; ?>
+  <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>"><?php wp_nonce_field('uaf_refresh_projects'); ?><input type="hidden" name="action" value="uaf_refresh_projects"><button class="button"><?php echo esc_html($this->message('Refresh project list','Оновити список проєктів')); ?></button></form>
+  </div><?php
   echo $this->translate_output(ob_get_clean());
  }
  public function save_settings(){
-  if(!current_user_can('manage_options'))wp_die('Forbidden');check_admin_referer('uaf_settings');
-  $email=sanitize_email(wp_unslash($_POST['email']??get_option('admin_email')));if(!is_email($email))$email=get_option('admin_email');
-  update_option(self::OPT,['email'=>$email],false);wp_safe_redirect(admin_url('admin.php?page=uaf-settings&updated=1'));exit;
+  if(!current_user_can('manage_options'))wp_die('Forbidden');
+  check_admin_referer('uaf_settings');
+  $email=sanitize_email(wp_unslash($_POST['email']??get_option('admin_email')));
+  if(!is_email($email))$email=get_option('admin_email');
+  $mode=sanitize_key(wp_unslash($_POST['uapm_mode']??'auto'));
+  if(!in_array($mode,array('auto','local','remote'),true))$mode='auto';
+  $hub=esc_url_raw(wp_unslash($_POST['uapm_hub_url']??'https://uaserver.pp.ua'));
+  if(!$hub||!wp_http_validate_url($hub))$hub='https://uaserver.pp.ua';
+  update_option(self::OPT,array('email'=>$email,'uapm_mode'=>$mode,'uapm_hub_url'=>untrailingslashit($hub)),false);
+  delete_transient(UAF_Integrations::PROJECTS_CACHE);
+  wp_safe_redirect(admin_url('admin.php?page=uaf-settings&updated=1'));exit;
+ }
+ public function refresh_projects(){
+  if(!current_user_can('manage_options'))wp_die('Forbidden');
+  check_admin_referer('uaf_refresh_projects');
+  $result=UAF_Integrations::refresh_projects();
+  $status=is_wp_error($result)?'error':'refreshed';
+  wp_safe_redirect(add_query_arg('uaf_projects',$status,admin_url('admin.php?page=uaf-settings')));exit;
  }
  private function get_price(){
   $service=$this->paybox_service();
