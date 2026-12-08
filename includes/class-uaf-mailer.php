@@ -388,12 +388,12 @@ Deny from all
 			wp_send_json_error( array( 'message' => uaf_t( 'Зачекайте кілька секунд і спробуйте ще раз.', 'Please wait a few seconds and try again.' ) ), 400 );
 		}
 		$captcha_token = sanitize_text_field( wp_unslash( $_POST['uaf_captcha_token'] ?? '' ) );
-		$answer        = wp_unslash( $_POST['uaf_captcha_answer'] ?? '' );
+		$answer        = sanitize_text_field( wp_unslash( $_POST['uaf_captcha_answer'] ?? '' ) );
 		if ( ! self::verify_captcha( $form_id, $started, $captcha_token, $answer ) ) {
 			wp_send_json_error( array( 'message' => uaf_t( 'Перевірка безпеки не пройдена.', 'Security check failed.' ) ), 400 );
 		}
 
-		$ip       = sanitize_text_field( $_SERVER['REMOTE_ADDR'] ?? '' );
+		$ip       = sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ?? '' ) );
 		$rate_key = 'uaf_rate_' . $form_id . '_' . substr( hash_hmac( 'sha256', $ip, wp_salt( 'auth' ) ), 0, 24 );
 		$rate     = (int) get_transient( $rate_key );
 		if ( $rate >= 5 ) {
@@ -406,6 +406,16 @@ Deny from all
 			$columns = 1;
 		}
 		$schema = UAF_Schema::normalize( get_post_meta( $form_id, '_uaf_schema', true ), $columns );
+		$settings = self::get_form_settings( $form_id );
+		$dependencies = UAF_Integrations::check_dependencies(
+			array(
+				'schema'   => $schema,
+				'settings' => $settings,
+			)
+		);
+		if ( ! empty( $dependencies ) ) {
+			wp_send_json_error( array( 'message' => $dependencies[0]['message'] ), 409 );
+		}
 		if ( UAF_Schema::has_field_type( $schema, 'calculator' ) && ( ! class_exists( 'UAF_PayBox' ) || ! UAF_PayBox::is_premium() ) ) {
 			wp_send_json_error( array( 'message' => uaf_t( 'Поле калькулятора доступне лише у PRO.', 'The calculator field is available in Pro only.' ) ), 403 );
 		}
