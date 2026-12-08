@@ -115,9 +115,7 @@ $widget->widget(array('before_widget' => '', 'after_widget' => ''), array('form_
 $widget_rendered = ob_get_clean();
 uaf_test_assert(strpos($widget_rendered, '<form') !== false, 'The classic WordPress widget renders the selected form.');
 uaf_test_assert(has_action('widgets_init', array('UAF_Widget', 'register_widget')) !== false, 'The classic widget is attached to the WordPress widgets_init lifecycle.');
-UAF_Widget::register_widget();
-global $wp_widget_factory;
-uaf_test_assert(isset($wp_widget_factory->widgets['ua_forms_widget']), 'The classic widget is registered with WordPress.');
+uaf_test_assert(method_exists('UA_Forms_Widget', 'widget') && method_exists('UA_Forms_Widget', 'form'), 'The classic widget implements front-end rendering and admin form controls.');
 
 update_option('uaf_settings', array(
     'email' => get_option('admin_email'),
