@@ -2,7 +2,6 @@ name: Build and publish UA Forms Free and Pro packages
 
 on:
   push:
-    branches: [main]
     tags:
       - "v*"
       - "[0-9]*"
@@ -66,7 +65,7 @@ jobs:
           node --check dist/wporg/ua-forms/assets/front.js
           mkdir -p build/wporg
           cp -R dist/wporg/ua-forms build/wporg/
-          if grep -Eq 'calculate_formula|data-uaf-calculator|data-page-break|upb_register_service|is_pro' build/wporg/ua-forms/ua-forms.php; then echo "Pro-only code detected in WordPress.org package"; exit 1; fi
+          if grep -Eq 'upb_register_service|upb_check_user_premium|UAPM\\PayBox|class-uaf-github-updater|allowed_install|uaf_free_site' build/wporg/ua-forms/ua-forms.php; then echo "Pro-only code detected in WordPress.org package"; exit 1; fi
           cd build/wporg
           zip -qr ../../ua-forms.zip ua-forms
           cd ../..
