@@ -139,7 +139,7 @@ final class UAF_Subscriptions {
 			'confirm_hash'      => $status === 'pending' ? (string) get_post_meta( $legacy->ID, '_uaf_confirm_hash', true ) : '',
 			'last_sent_post_id' => absint( get_post_meta( $legacy->ID, '_uaf_last_sent_post', true ) ),
 			'return_url'        => wp_validate_redirect( (string) get_post_meta( $legacy->ID, '_uaf_return_url', true ), home_url( '/' ) ),
-			'created_at'        => $legacy->post_date ?: current_time( 'mysql' ),
+			'created_at'        => $legacy->post_date ? $legacy->post_date : current_time( 'mysql' ),
 			'confirmed_at'      => $status === 'active'
 				? ( get_post_meta( $legacy->ID, '_uaf_confirmed_at', true ) ?: current_time( 'mysql' ) )
 				: null,
@@ -263,7 +263,7 @@ final class UAF_Subscriptions {
 		$confirm_token    = wp_generate_password( 48, false, false );
 		$confirm_hash     = hash( 'sha256', $confirm_token );
 		$unsubscribe_hash = '';
-		$return_url       = wp_validate_redirect( wp_get_referer() ?: home_url( '/' ), home_url( '/' ) );
+		$referer          = wp_get_referer();\n\t\t$return_url       = wp_validate_redirect( $referer ? $referer : home_url( '/' ), home_url( '/' ) );
 		$now              = current_time( 'mysql' );
 
 		$row = array(
@@ -656,7 +656,7 @@ final class UAF_Subscriptions {
 
 		if ( $rows ) {
 			$title   = get_the_title( $post_id );
-			$excerpt = wp_trim_words( wp_strip_all_tags( strip_shortcodes( $post->post_excerpt ?: $post->post_content ) ), 45, '…' );
+			$content = $post->post_excerpt ? $post->post_excerpt : $post->post_content;\n\t\t$excerpt = wp_trim_words( wp_strip_all_tags( strip_shortcodes( $content ) ), 45, '…' );
 			$price   = '';
 			if ( $post->post_type === 'product' && function_exists( 'wc_get_product' ) ) {
 				$product = wc_get_product( $post_id );
