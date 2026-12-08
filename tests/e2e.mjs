@@ -66,17 +66,15 @@ try {
   }
 
   await page.fill('#uaf-title', 'UA Forms E2E Form');
-  let navigations = 0;
-  page.on('framenavigated', frame => {
-    if (frame === page.mainFrame()) navigations++;
-  });
+  const documentStartTime = await page.evaluate(() => performance.timeOrigin);
   await page.locator('#uaf-save').click();
   await page.waitForFunction(() => {
     const status = document.querySelector('#uaf-status');
     return status && /saved|збережено/i.test(status.textContent);
   });
   await page.locator('#uaf-forms-list').getByText('UA Forms E2E Form').waitFor();
-  if (navigations !== 0) throw new Error('Saving the form unexpectedly reloaded the page.');
+  const documentEndTime = await page.evaluate(() => performance.timeOrigin);
+  if (documentStartTime !== documentEndTime) throw new Error('Saving the form unexpectedly reloaded the page.');
 
   const popupPromise = page.waitForEvent('popup');
   await page.locator('#uaf-preview').click();
