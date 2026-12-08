@@ -46,4 +46,4 @@ jobs:
           fi
 
       - name: Enforce WordPress Core Coding Standards
-        run: vendor/bin/phpcs --standard=WordPress-Core --extensions=php --exclude=WordPress.PHP.YodaConditions,WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL,WordPress.Filesystem.FileOperations,WordPress.Files.FileName,WordPress.PHP.DisallowShortTernary --warning-severity=0 --report=full ua-forms.php includes/
+        run: vendor/bin/phpcs --standard=WordPress-Core --extensions=php --exclude=WordPress.PHP.YodaConditions,WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL,WordPress.Filesystem.FileOperations,WordPress.Files.FileName --warning-severity=0 --report=full ua-forms.php includes/
