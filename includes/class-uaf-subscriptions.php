@@ -263,7 +263,8 @@ final class UAF_Subscriptions {
 		$confirm_token    = wp_generate_password( 48, false, false );
 		$confirm_hash     = hash( 'sha256', $confirm_token );
 		$unsubscribe_hash = '';
-		$referer          = wp_get_referer();\n\t\t$return_url       = wp_validate_redirect( $referer ? $referer : home_url( '/' ), home_url( '/' ) );
+		$referer          = wp_get_referer();
+		$return_url       = wp_validate_redirect( $referer ? $referer : home_url( '/' ), home_url( '/' ) );
 		$now              = current_time( 'mysql' );
 
 		$row = array(
@@ -656,7 +657,8 @@ final class UAF_Subscriptions {
 
 		if ( $rows ) {
 			$title   = get_the_title( $post_id );
-			$content = $post->post_excerpt ? $post->post_excerpt : $post->post_content;\n\t\t$excerpt = wp_trim_words( wp_strip_all_tags( strip_shortcodes( $content ) ), 45, '…' );
+			$content = $post->post_excerpt ? $post->post_excerpt : $post->post_content;
+		$excerpt = wp_trim_words( wp_strip_all_tags( strip_shortcodes( $content ) ), 45, '…' );
 			$price   = '';
 			if ( $post->post_type === 'product' && function_exists( 'wc_get_product' ) ) {
 				$product = wc_get_product( $post_id );
