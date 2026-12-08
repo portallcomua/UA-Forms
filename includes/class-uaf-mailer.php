@@ -402,7 +402,7 @@ final class UAF_Mailer {
                     }
                 }
 
-                if ($key === 'name') {
+                if ($key === 'name' || stripos((string) $field['label'], 'name') !== false || strpos((string) $field['label'], 'Ім') !== false || strpos((string) $field['label'], 'ім') !== false) {
                     $visitor_name = is_scalar($value) ? (string) $value : '';
                 }
                 $data[$field['label']] = is_array($value) ? implode(', ', $value) : (string) $value;
