@@ -132,7 +132,21 @@ final class UAF_Templates {
         if (!post_type_exists(self::POST_TYPE)) {
             return;
         }
-        foreach (self::builtins() as $key => $template) {
+        $builtins = self::builtins();
+        $valid_keys = array_keys($builtins);
+        $old_builtins = get_posts(array(
+            'post_type' => self::POST_TYPE,
+            'post_status' => 'any',
+            'numberposts' => -1,
+            'meta_query' => array(array('key' => '_uaf_builtin_key', 'compare' => 'EXISTS')),
+        ));
+        foreach ($old_builtins as $old_template) {
+            $old_key = get_post_meta($old_template->ID, '_uaf_builtin_key', true);
+            if ($old_key && !in_array($old_key, $valid_keys, true)) {
+                wp_delete_post($old_template->ID, true);
+            }
+        }
+        foreach ($builtins as $key => $template) {
             $existing = get_posts(array(
                 'post_type' => self::POST_TYPE,
                 'post_status' => 'any',
