@@ -155,6 +155,7 @@ final class UAF_Schema {
             'help' => sanitize_text_field($field['help'] ?? ''),
             'required' => !empty($field['required']),
             'cell' => min(max(0, $cells - 1), absint($field['cell'] ?? 0)),
+            'height' => min(800, max(30, absint($field['height'] ?? 100))),
             'default' => sanitize_text_field($field['default'] ?? ''),
             'options' => $options,
             'min' => isset($field['min']) ? (float) $field['min'] : 0,
