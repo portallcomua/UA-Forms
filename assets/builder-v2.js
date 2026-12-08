@@ -244,6 +244,7 @@ $(document).on('click','.uaf-field-edit',function(e){e.stopPropagation();selecte
 $(document).on('click','.uaf-field-delete',function(e){e.stopPropagation();const key=$(this).closest('.uaf-field-card').data('field-key');const b=schema.blocks.find(x=>x.fields.some(f=>f.key===key));if(b)b.fields=b.fields.filter(f=>f.key!==key);if(selectedField===key)selectedField=null;render();});
 $(document).on('click','.uaf-field-duplicate',function(e){e.stopPropagation();const key=$(this).closest('.uaf-field-card').data('field-key'),f=fieldByKey(key),b=schema.blocks.find(x=>x.fields.includes(f));if(!f||!b)return;const copy=JSON.parse(JSON.stringify(f));copy.key=makeKey();b.fields.splice(b.fields.indexOf(f)+1,0,copy);selectedField=copy.key;render();});
 $(document).on('click','.uaf-field-help',function(e){e.stopPropagation();alert($(this).attr('title'));});
+$(document).on('click','.uaf-palette-help',function(e){e.stopPropagation();alert($(this).attr('title'));});
 $(document).on('click','.uaf-palette-item',function(){const block=currentBlock();let target=0;for(let c=0;c<block.cells;c++){if(!block.fields.some(f=>Number(f.cell||0)===c)){target=c;break;}}addField($(this).data('type'),block.id,target);});
 $(document).on('click','#uaf-save',function(){saveForm().catch(()=>{});});
 $(document).on('click','#uaf-save-template',function(){
