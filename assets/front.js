@@ -92,18 +92,48 @@ document.addEventListener('submit',function(e){
  const b=f.querySelector('.uaf-submit'),m=f.querySelector('.uaf-feedback');b.disabled=true;m.textContent=t('Sending…','Надсилання…');const d=new FormData(f);d.append('action','uaf_submit');
  fetch(UAFFront.ajax,{method:'POST',credentials:'same-origin',body:d}).then(r=>r.json()).then(r=>{m.textContent=r.success?(r.data.message||t('Sent','Надіслано')):(r.data&&r.data.message||t('Could not send','Не вдалося надіслати'));if(r.success)f.reset()}).catch(()=>m.textContent=t('Connection error','Помилка з’єднання')).finally(()=>b.disabled=false);
 });
-function applyPhoneMask(input){
+function applyPhoneMask(input, requestedCaret){
  const mask=input.getAttribute('data-uaf-phone-mask')||'+38 (099) 999-99-99';
- let digits=(input.value.match(/\d/g)||[]).join('');
- const first=mask.indexOf('9');const prefix=(first>0?(mask.slice(0,first).match(/\d/g)||[]).join(''):'');
+ const source=String(input.value||'');
+ const caret=Number.isInteger(requestedCaret)?requestedCaret:(input.selectionStart===null?source.length:input.selectionStart);
+ const beforeDigits=(source.slice(0,caret).match(/\d/g)||[]).length;
+ const first=mask.indexOf('9');
+ const prefix=(first>0?(mask.slice(0,first).match(/\d/g)||[]).join(''):'');
+ let digits=(source.match(/\d/g)||[]).join('');
  if(prefix&&digits.startsWith(prefix))digits=digits.slice(prefix.length);
- let out='',index=0;
+ const target=Math.max(0,beforeDigits-prefix.length);
+ const maxDigits=(mask.match(/9/g)||[]).length;
+ digits=digits.slice(0,maxDigits);
+ let out='',index=0,position=0;
  for(let i=0;i<mask.length;i++){
-  if(mask[i]==='9'){if(index>=digits.length)break;out+=digits[index++];}
-  else if(index<digits.length||i===0)out+=mask[i];
+  if(mask[i]==='9'){
+   if(index>=digits.length)break;
+   out+=digits[index++];
+   if(index<=target)position=out.length;
+  }else if(index<digits.length||i===0){
+   out+=mask[i];
+   if(index<=target)position=out.length;
+  }
  }
  input.value=out;
+ const next=Math.min(out.length,position||out.length);
+ try{input.setSelectionRange(next,next);}catch(error){}
 }
 document.addEventListener('input',function(e){if(e.target.matches('[data-uaf-phone]'))applyPhoneMask(e.target);});
+document.addEventListener('keydown',function(e){
+ const input=e.target;
+ if(!input.matches||!input.matches('[data-uaf-phone]'))return;
+ const start=input.selectionStart,end=input.selectionEnd,value=input.value;
+ if(start!==end)return;
+ const mask=input.getAttribute('data-uaf-phone-mask')||'+38 (099) 999-99-99';
+ const first=mask.indexOf('9');
+ if(e.key==='Backspace'&&start>0&&!/\d/.test(value[start-1])){
+  let index=start-1;while(index>=first&&!/\d/.test(value[index]))index--;
+  if(index>=first){e.preventDefault();input.value=value.slice(0,index)+value.slice(index+1);applyPhoneMask(input,index);}
+ }else if(e.key==='Delete'&&start<value.length&&!/\d/.test(value[start])){
+  let index=start+1;while(index<value.length&&!/\d/.test(value[index]))index++;
+  if(index<value.length){e.preventDefault();input.value=value.slice(0,index)+value.slice(index+1);applyPhoneMask(input,start);}
+ }
+});
 document.addEventListener('click',function(e){const a=e.target.closest('[data-contact]');if(!a)return;e.preventDefault();const box=a.closest('.uaf-item'),input=box&&box.querySelector('input');if(!input||!input.value)return;const num=input.value.replace(/[^\d+]/g,'');a.href=a.dataset.contact==='viber'?'viber://chat?number='+encodeURIComponent(num):'https://t.me/'+encodeURIComponent(num.replace(/^\+/,''));window.open(a.href,'_blank','noopener');});
 })();
