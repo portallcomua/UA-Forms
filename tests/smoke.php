@@ -25,6 +25,17 @@ uaf_test_assert(WP_Block_Type_Registry::get_instance()->is_registered('ua-forms/
 $builtins = UAF_Templates::builtins();
 uaf_test_assert(count($builtins) === 7, 'Exactly seven built-in templates are available.');
 uaf_test_assert(isset($builtins['support'], $builtins['multi-step'], $builtins['subscribe-post'], $builtins['subscribe-product'], $builtins['subscribe-hivepress'], $builtins['contact'], $builtins['callback']), 'All required built-in template types exist.');
+$multi_template = $builtins['multi-step']['schema'];
+uaf_test_assert(count($multi_template['blocks']) === 4, 'The multi-page template uses four blocks across three steps.');
+uaf_test_assert(empty($multi_template['blocks'][1]['new_page']) && !empty($multi_template['blocks'][2]['new_page']) && $multi_template['blocks'][2]['cells'] === 1, 'The second step places its comment in a full-width block.');
+UAF_Templates::seed();
+$seeded_templates = get_posts(array(
+    'post_type' => 'uaf_template',
+    'post_status' => 'publish',
+    'numberposts' => -1,
+    'meta_key' => '_uaf_builtin_key',
+));
+uaf_test_assert(count($seeded_templates) === 7, 'All seven built-in templates are created in the WordPress database.');
 
 $v2 = UAF_Schema::normalize(array(
     'version' => 2,
