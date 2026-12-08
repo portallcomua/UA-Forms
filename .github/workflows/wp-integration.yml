@@ -25,7 +25,16 @@ jobs:
       - name: Activate UA Forms
         run: npx --yes @wordpress/env run cli wp plugin activate ua-forms
       - name: Run integration tests
-        run: npx --yes @wordpress/env run cli wp eval-file wp-content/plugins/ua-forms/tests/smoke.php
+        run: |
+          set -o pipefail
+          npx --yes @wordpress/env run cli wp eval-file wp-content/plugins/ua-forms/tests/smoke.php 2>&1 | tee smoke-test.log
+      - name: Upload smoke test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-test-log
+          path: smoke-test.log
+          if-no-files-found: warn
       - name: Install Playwright
         run: npm install --no-save playwright
       - name: Install Chromium
