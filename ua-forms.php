@@ -47,6 +47,8 @@ final class UA_Forms {
   add_action('wp_ajax_uaf_template_load',array('UAF_Builder','load_template'));
   add_action('wp_ajax_uaf_template_update',array('UAF_Builder','update_template'));
   add_action('admin_post_uaf_delete_template',array('UAF_Builder','delete_template'));
+  add_action('admin_post_uaf_bulk_delete_submissions',[$this,'bulk_delete_submissions']);
+  add_action('admin_post_uaf_export_submissions',[$this,'export_submissions']);
   add_action('wp_ajax_uaf_subscription_terms',array('UAF_Builder','subscription_terms'));
   add_action('wp_ajax_uaf_submit',[$this,'submit']); add_action('wp_ajax_nopriv_uaf_submit',[$this,'submit']);
   add_action('admin_post_uaf_settings',[$this,'save_settings']);
@@ -190,106 +192,67 @@ final class UA_Forms {
   }
   echo '</div></div>';
  }
- public function submissions(){if(!current_user_can('manage_options'))return;ob_start();$items=get_posts(['post_type'=>'uaf_submission','numberposts'=>50,'post_status'=>'private']);echo '<div class="wrap"><h1>Form submissions</h1><table class="widefat striped"><thead><tr><th>Date</th><th>Form</th><th>Details</th></tr></thead><tbody>';foreach($items as $p)echo '<tr><td>'.esc_html($p->post_date).'</td><td>'.esc_html(get_post_meta($p->ID,'_uaf_form_title',true)).'</td><td><pre>'.esc_html(get_post_meta($p->ID,'_uaf_data',true)).'</pre></td></tr>';echo '</tbody></table></div>';echo $this->translate_output(ob_get_clean());}
- public function shortcode($atts){
-  $this->front_register();
-  return UAF_Renderer::shortcode($atts);
- }
- private function front_field($f){
-  $t=$f['type'];$k=sanitize_key($f['key']);$n='uaf_fields['.$k.']';$req=!empty($f['required'])?'required':'';$w=(int)$f['width'];$h=(int)$f['height'];
-  if($t==='pagebreak'){echo '<div class="uaf-page-break" data-page-break="1"></div>';return;}
-  if($t==='image_display'){if(empty($f['image_url']))return;echo '<div class="uaf-item uaf-image-block" style="--uaf-width:'.$w.'%;--uaf-height:'.$h.'px"><img src="'.esc_url($f['image_url']).'" alt="'.esc_attr($f['label']).'" style="width:100%;height:'.$h.'px;object-fit:contain"></div>';return;}
-  if(in_array($t,['heading','paragraph','divider'],true)){echo '<div class="uaf-item uaf-static" style="--uaf-width:'.$w.'%">'.($t==='heading'?'<h3>'.esc_html($f['label']).'</h3>':($t==='paragraph'?'<p>'.esc_html($f['label']).'</p>':'<hr>')).'</div>';return;}
-  echo '<div class="uaf-item" style="--uaf-width:'.$w.'%;--uaf-height:'.$h.'px"><label>'.esc_html($f['label']).(!empty($f['required'])?' <span>*</span>':'').'</label>';
-  $ph=esc_attr($f['placeholder']);$val=esc_attr($f['default']);
-  if($t==='editor'){wp_editor($f['default'],'uaf_editor_'.$k,['textarea_name'=>$n,'textarea_rows'=>6,'media_buttons'=>false,'teeny'=>true,'quicktags'=>true,'tinymce'=>true]);}elseif($t==='subscription')echo '<input type="email" name="'.esc_attr($n).'" value="'.$val.'" placeholder="'.($ph?:esc_attr($this->message('Your email address','Ваша електронна адреса'))).'" autocomplete="email" '.$req.'>';
-  elseif($t==='project_select'){
-   $projects=UAF_Integrations::get_projects();
-   if(is_wp_error($projects)){
-    if(current_user_can('manage_options'))echo '<p class="uaf-dependency-warning">'.esc_html($projects->get_error_message()).' <a href="'.esc_url(admin_url('admin.php?page=uaf-settings')).'">'.esc_html($this->message('Open settings','Відкрити налаштування')).'</a></p>';
-   }else{
-    echo '<select name="'.esc_attr($n).'" '.$req.'><option value="">'.esc_html($this->message('Choose a project…','Оберіть проєкт…')).'</option>';
-    foreach($projects as $project)echo '<option value="'.(int)$project['id'].'">'.esc_html($project['name']).'</option>';
-    echo '</select>';
+ public function submissions(){
+  if(!current_user_can('manage_options'))return;
+  $view_id=absint($_GET['view']??0);
+  if($view_id){
+   $submission=get_post($view_id);
+   if(!$submission||$submission->post_type!==self::SUBMISSION){echo '<div class="wrap"><h1>'.esc_html($this->message('Submission not found','Заявку не знайдено')).'</h1></div>';return;}
+   $data=get_post_meta($view_id,'_uaf_data',true);$data=is_array($data)?$data:array();$files=get_post_meta($view_id,'_uaf_files',true);$files=is_array($files)?$files:array();
+   echo '<div class="wrap"><h1>'.esc_html($this->message('Submission details','Перегляд заявки')).'</h1><p><a class="button" href="'.esc_url(admin_url('admin.php?page=uaf-submissions')).'">'.esc_html($this->message('Back to submissions','До списку заявок')).'</a></p>';
+   echo '<p><strong>'.esc_html($this->message('Form','Форма')).':</strong> '.esc_html(get_post_meta($view_id,'_uaf_form_title',true)).' · '.esc_html(get_the_date('Y-m-d H:i',$view_id)).'</p>';
+   echo '<table class="widefat striped"><thead><tr><th>'.esc_html($this->message('Field','Поле')).'</th><th>'.esc_html($this->message('Value','Значення')).'</th></tr></thead><tbody>';
+   foreach($data as $label=>$value)echo '<tr><th>'.esc_html($label).'</th><td>'.nl2br(esc_html(is_array($value)?implode(', ',$value):(string)$value)).'</td></tr>';
+   foreach($files as $index=>$file)echo '<tr><th>'.esc_html($this->message('File','Файл')).'</th><td><a href="'.esc_url($file).'" target="_blank" rel="noopener">'.esc_html(basename((string)$file)).'</a></td></tr>';
+   echo '</tbody></table></div>';return;
+  }
+  $page=max(1,absint($_GET['paged']??1));$form_filter=absint($_GET['form_id']??0);$search=sanitize_text_field(wp_unslash($_GET['s']??''));
+  $meta_query=array();
+  if($form_filter)$meta_query[]=array('key'=>'_uaf_form_id','value'=>$form_filter,'compare'=>'=');
+  if($search)$meta_query[]=array('key'=>'_uaf_data','value'=>$search,'compare'=>'LIKE');
+  $args=array('post_type'=>self::SUBMISSION,'post_status'=>'private','posts_per_page'=>20,'paged'=>$page,'orderby'=>'date','order'=>'DESC');
+  if($meta_query)$args['meta_query']=$meta_query;
+  $query=new WP_Query($args);
+  $forms=get_posts(array('post_type'=>self::FORM,'post_status'=>'publish','numberposts'=>-1));
+  echo '<div class="wrap"><h1>'.esc_html($this->message('Form submissions','Заявки з форм')).'</h1>';
+  echo '<form method="get" class="uaf-submission-filters"><input type="hidden" name="page" value="uaf-submissions"><input type="search" name="s" value="'.esc_attr($search).'" placeholder="'.esc_attr($this->message('Search submission values','Пошук у заявках')).'"><select name="form_id"><option value="0">'.esc_html($this->message('All forms','Усі форми')).'</option>';
+  foreach($forms as $form)echo '<option value="'.(int)$form->ID.'" '.selected($form_filter,(int)$form->ID,false).'>'.esc_html($form->post_title).'</option>';
+  echo '</select><button class="button">'.esc_html($this->message('Filter','Фільтрувати')).'</button></form>';
+  echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'">';wp_nonce_field('uaf_bulk_delete_submissions');echo '<input type="hidden" name="action" value="uaf_bulk_delete_submissions"><div class="tablenav top"><button class="button" onclick="return confirm(\''.esc_js($this->message('Delete selected submissions?','Видалити вибрані заявки?')).'\')">'.esc_html($this->message('Delete selected','Видалити вибрані')).'</button> ';
+  $export_url=wp_nonce_url(add_query_arg(array('action'=>'uaf_export_submissions','form_id'=>$form_filter,'s'=>$search),admin_url('admin-post.php')),'uaf_export_submissions');
+  echo '<a class="button" href="'.esc_url($export_url).'">'.esc_html($this->message('Export CSV','Експорт CSV')).'</a></div>';
+  echo '<table class="widefat striped"><thead><tr><td class="check-column"><input type="checkbox" onclick="jQuery(\'.uaf-submission-check\').prop(\'checked\',this.checked)"></td><th>'.esc_html($this->message('Date','Дата')).'</th><th>'.esc_html($this->message('Form','Форма')).'</th><th>'.esc_html($this->message('Name / Email','Ім’я / Email')).'</th><th>'.esc_html($this->message('Actions','Дії')).'</th></tr></thead><tbody>';
+  if($query->have_posts()){
+   foreach($query->posts as $item){
+    $data=get_post_meta($item->ID,'_uaf_data',true);$data=is_array($data)?$data:array();$name='';$email='';
+    foreach($data as $label=>$value){if(stripos($label,'name')!==false||mb_stripos($label,'ім')!==false)$name=is_scalar($value)?(string)$value:'';if(stripos($label,'email')!==false||stripos($label,'e-mail')!==false)$email=is_scalar($value)?(string)$value:'';}
+    $detail=admin_url('admin.php?page=uaf-submissions&view='.$item->ID);
+    echo '<tr><th class="check-column"><input class="uaf-submission-check" type="checkbox" name="submission_ids[]" value="'.(int)$item->ID.'"></th><td>'.esc_html(get_the_date('Y-m-d H:i',$item)).'</td><td>'.esc_html(get_post_meta($item->ID,'_uaf_form_title',true)).'</td><td>'.esc_html(trim($name.' '.$email)).'</td><td><a href="'.esc_url($detail).'">'.esc_html($this->message('View','Переглянути')).'</a></td></tr>';
    }
-  }
-  elseif($t==='textarea')echo '<textarea name="'.esc_attr($n).'" placeholder="'.$ph.'" '.$req.'>'.esc_textarea($f['default']).'</textarea>';
-  elseif(in_array($t,['radio','checkbox'],true)){foreach($f['options'] as $o)echo '<label class="uaf-choice"><input type="'.($t==='radio'?'radio':'checkbox').'" name="'.esc_attr($n).($t==='checkbox'?'[]':'').'" value="'.esc_attr($o).'" '.$req.'> '.esc_html($o).'</label>';}
-  elseif($t==='select'){echo '<select name="'.esc_attr($n).'" '.$req.'><option value="">Choose…</option>';foreach($f['options'] as $o)echo '<option value="'.esc_attr($o).'">'.esc_html($o).'</option>';echo '</select>';}
-  elseif(in_array($t,['file','image'],true))echo '<input type="file" name="'.esc_attr($n).'" '.($t==='image'?'accept="image/jpeg,image/png,image/webp"':'').' '.$req.'>';
-  elseif($t==='calculator'&&$this->is_pro())echo '<input type="number" name="'.esc_attr($n).'" data-uaf-calculator="'.esc_attr($f['formula']).'" min="'.esc_attr($f['min']).'" max="'.esc_attr($f['max']).'" step="'.esc_attr($f['step']).'" '.$req.' readonly>';
-  else{$type=in_array($t,['email','number','date','url'],true)?$t:'text';echo '<input type="'.esc_attr(in_array($t,['phone','viber','telegram'],true)?'tel':$type).'" name="'.esc_attr($n).'" value="'.$val.'" placeholder="'.$ph.'" '.(in_array($t,['phone','viber','telegram'],true)?'data-uaf-phone="1" data-uaf-phone-mask="'.esc_attr($f['mask']??'+38 (999) 999-99-99').'" inputmode="tel"':'').' '.$req.'>';}
-  if($f['help'])echo '<small>'.esc_html($f['help']).'</small>';if(in_array($t,['viber','telegram'],true))echo '<a class="uaf-contact-link" data-contact="'.esc_attr($t).'" href="#">Open '.esc_html(ucfirst($t)).'</a>';echo '</div>';
+  }else echo '<tr><td colspan="5">'.esc_html($this->message('No submissions found.','Заявок не знайдено.')).'</td></tr>';
+  echo '</tbody></table></form>';
+  $pages=(int)$query->max_num_pages;
+  if($pages>1)echo '<div class="tablenav"><div class="tablenav-pages">'.wp_kses_post(paginate_links(array('base'=>add_query_arg('paged','%#%'),'format'=>'','current'=>$page,'total'=>$pages))).'</div></div>';
+  echo '</div>';wp_reset_postdata();
  }
- private function calculate_formula($formula,$input){
-  $formula=preg_replace_callback('/\\{([a-zA-Z0-9_-]+)\\}/',function($m)use($input){$v=$input[$m[1]]??0;if(is_array($v)||!is_numeric($v))return '0';return (string)(float)$v;},(string)$formula);
-  $expr=preg_replace('/\\s+/','',$formula);
-  if($expr===''||strlen($expr)>500)return false;
-  preg_match_all('/(?:\\d+(?:\\.\\d+)?|\\.\\d+|[()+\\-*\\/])/',$expr,$matches);
-  $tokens=$matches[0];
-  if(implode('',$tokens)!==$expr)return false;
-  $i=0;$parseExpression=null;$parseTerm=null;$parseFactor=null;
-  $parseFactor=function()use(&$parseExpression,&$parseFactor,&$i,$tokens){
-   if(!isset($tokens[$i]))return false;$token=$tokens[$i++];
-   if($token==='('){$value=$parseExpression();if(($tokens[$i]??'')!==')')return false;$i++;return $value;}
-   if($token==='-'){$value=$parseFactor();return $value===false?false:-$value;}
-   if($token==='+')return $parseFactor();
-   return is_numeric($token)?(float)$token:false;
-  };
-  $parseTerm=function()use(&$parseFactor,&$i,$tokens){
-   $value=$parseFactor();if($value===false)return false;
-   while(isset($tokens[$i])&&in_array($tokens[$i],array('*','/'),true)){
-    $op=$tokens[$i++];$next=$parseFactor();if($next===false||($op==='/'&&0.0===(float)$next))return false;
-    $value=$op==='*'?$value*$next:$value/$next;
-   }return $value;
-  };
-  $parseExpression=function()use(&$parseTerm,&$i,$tokens){
-   $value=$parseTerm();if($value===false)return false;
-   while(isset($tokens[$i])&&in_array($tokens[$i],array('+','-'),true)){
-    $op=$tokens[$i++];$next=$parseTerm();if($next===false)return false;$value=$op==='+'?$value+$next:$value-$next;
-   }return $value;
-  };
-  $result=$parseExpression();
-  return $result!==false&&$i===count($tokens)&&is_finite($result)?$result:false;
+ public function bulk_delete_submissions(){
+  if(!current_user_can('manage_options'))wp_die('Forbidden');
+  check_admin_referer('uaf_bulk_delete_submissions');
+  foreach((array)($_POST['submission_ids']??array()) as $id){$id=absint($id);$post=get_post($id);if($post&&$post->post_type===self::SUBMISSION)wp_delete_post($id,true);}
+  wp_safe_redirect(admin_url('admin.php?page=uaf-submissions&deleted=1'));exit;
  }
- public function submit(){
-  check_ajax_referer('uaf_submit','uaf_nonce');
-  $captcha=base64_decode(sanitize_text_field(wp_unslash($_POST['uaf_captcha_token']??'')),true);$parts=$captcha?explode('|',$captcha,2):array();$nums=isset($parts[0])?explode(':',$parts[0],2):array();$answer=absint($_POST['uaf_captcha_answer']??-1);if(count($parts)!==2||count($nums)!==2||!hash_equals(hash_hmac('sha256',$parts[0],wp_salt('auth')),$parts[1])||$answer!==((int)$nums[0]+(int)$nums[1]))wp_send_json_error(['message'=>$this->message('Security check failed. Please try again.','Перевірку безпеки не пройдено. Спробуйте ще раз.')]);
-  $id=absint($_POST['form_id']??0);$form=get_post($id);$schema=$this->schema($id);if(!$form||$form->post_type!==self::FORM||$form->post_status!=='publish'||!$schema)wp_send_json_error(['message'=>$this->message('Invalid form.','Некоректна форма.')]);
-  if(!empty($_POST['uaf_company']))wp_send_json_error(['message'=>$this->message('Spam blocked.','Надсилання заблоковано як спам.')]);
-  $started=absint($_POST['uaf_started']??0);if(!$started||time()-$started<3)wp_send_json_error(['message'=>$this->message('Please wait and try again.','Зачекайте та спробуйте ще раз.')]);
-  $ip=$_SERVER['REMOTE_ADDR']??'unknown';$rk='uaf_rl_'.md5($ip.'|'.$id);$hits=(int)get_transient($rk);if($hits>=5)wp_send_json_error(['message'=>$this->message('Too many requests. Try again later.','Забагато запитів. Спробуйте пізніше.')]);set_transient($rk,$hits+1,HOUR_IN_SECONDS);
-  $input=(array)wp_unslash($_POST['uaf_fields']??[]);$data=[];$files=[];$attachments=[];$reply_to='';$project_name='';$visitor_name='';$visitor_email='';
-  foreach($schema as $f){$t=$f['type'];$k=$f['key'];if(in_array($t,['heading','paragraph','divider','pagebreak'],true))continue;$v=$input[$k]??'';if($t==='calculator'){$calculated=$this->calculate_formula($f['formula']??'',$input);if($calculated===false)wp_send_json_error(['message'=>$this->message('Invalid calculator formula: '.$f['label'],'Некоректна формула калькулятора: '.$f['label'])]);$v=(string)min((float)$f['max'],max((float)$f['min'],$calculated));}elseif(is_array($v))$v=implode(', ',array_map('sanitize_text_field',$v));else $v=sanitize_textarea_field($v);if(!empty($f['required'])&&$v==='')wp_send_json_error(['message'=>$this->message('Required: '.$f['label'],'Обов’язкове поле: '.$f['label'])]);if(in_array($t,['email','subscription'],true)&&$v&&!is_email($v))wp_send_json_error(['message'=>$this->message('Invalid email: '.$f['label'],'Некоректна email-адреса: '.$f['label'])]);if($t==='project_select'){
-   $projects=UAF_Integrations::get_projects();$selected_project=absint($v);$matched_project=null;
-   if(!is_wp_error($projects))foreach($projects as $project){if((int)$project['id']===$selected_project){$matched_project=$project;break;}}
-   if(!$matched_project)wp_send_json_error(['message'=>$this->message('Please choose a valid project.','Оберіть коректний проєкт.')]);
-   $v=$matched_project['name'];
-  }
-  if(in_array($t,['phone','viber','telegram'],true)&&$v!==''&&strlen(preg_replace('/\\D/','',$v))<7)wp_send_json_error(['message'=>$this->message('Enter a valid phone number.','Вкажіть коректний номер телефону.')]);
-  $data[$f['label']]=$v;}
-  $uploaded_keys=[];$schema_map=[];foreach($schema as $field_schema)$schema_map[$field_schema['key']]=$field_schema;
-  if(!empty($_FILES['uaf_fields']['name'])){foreach($_FILES['uaf_fields']['name'] as $key=>$name){if(!$name)continue;$f=['name'=>$name,'type'=>$_FILES['uaf_fields']['type'][$key],'tmp_name'=>$_FILES['uaf_fields']['tmp_name'][$key],'error'=>$_FILES['uaf_fields']['error'][$key],'size'=>$_FILES['uaf_fields']['size'][$key]];if($f['error']!==UPLOAD_ERR_OK||$f['size']>5*1024*1024)wp_send_json_error(['message'=>$this->message('File exceeds 5 MB or upload failed.','Файл перевищує 5 МБ або сталася помилка завантаження.')]);$check=wp_check_filetype_and_ext($f['tmp_name'],$f['name']);if(!in_array($check['ext'],['jpg','jpeg','png','webp','pdf','doc','docx'],true))wp_send_json_error(['message'=>$this->message('File type not allowed.','Цей тип файлу заборонено.')]);if(($schema_map[$key]['type']??'')==='image'&&!in_array($check['ext'],['jpg','jpeg','png','webp'],true))wp_send_json_error(['message'=>$this->message('Only JPG, PNG and WebP images are allowed.','Дозволені лише зображення JPG, PNG та WebP.')]);require_once ABSPATH.'wp-admin/includes/file.php';$up=wp_handle_upload($f,['test_form'=>false]);if(!empty($up['url'])){$files[]=$up['url'];if(!empty($up['file']))$attachments[]=$up['file'];$uploaded_keys[$key]=true;}else wp_send_json_error(['message'=>$this->message('File upload failed.','Не вдалося завантажити файл.')]);}}
-  foreach($schema as $field_schema){if(!empty($field_schema['required'])&&in_array($field_schema['type'],['file','image'],true)&&empty($uploaded_keys[$field_schema['key']]))wp_send_json_error(['message'=>$this->message('Required file: '.$field_schema['label'],'Потрібно додати файл: '.$field_schema['label'])]);}
-  foreach($schema as $subscription_field){
-   if(($subscription_field['type']??'')!=='subscription')continue;
-   $raw_subscription_email=$input[$subscription_field['key']]??'';
-   $subscription_email=sanitize_email(is_scalar($raw_subscription_email)?(string)$raw_subscription_email:'');
-   $subscription_result=UAF_Subscriptions::subscribe($subscription_email,$id);
-   if(is_wp_error($subscription_result))wp_send_json_error(['message'=>$subscription_result->get_error_message()]);
-  }
-  foreach($schema as $field){
-   $value=$input[$field['key']]??'';
-   if(is_array($value))$value=implode(', ',array_map('sanitize_text_field',$value));
-   else $value=sanitize_text_field((string)$value);
-   if($field['type']==='email'){$reply_to=sanitize_email($value);$visitor_email=$reply_to;}
-   if($field['type']==='project_select')$project_name=$data[$field['label']]??$value;
-   if($field['key']==='name')$visitor_name=$value;
-  }
-  $sent=UAF_Mailer::send($id,$data,$attachments,$reply_to,array('project'=>$project_name,'name'=>$visitor_name,'email'=>$visitor_email));
-  if(!$sent)wp_send_json_error(['message'=>$this->message('Mail could not be sent by this server.','Сервер не зміг надіслати листа.')]);
-  $sid=wp_insert_post(['post_type'=>'uaf_submission','post_status'=>'private','post_title'=>'Submission '.current_time('mysql')]);if($sid&&!is_wp_error($sid)){update_post_meta($sid,'_uaf_form_title',get_the_title($id));update_post_meta($sid,'_uaf_data',wp_json_encode(['fields'=>$data,'files'=>$files],JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE));}
-  wp_send_json_success(['message'=>UAF_Mailer::get_form_settings($id)['success_message']]);
+ public function export_submissions(){
+  if(!current_user_can('manage_options'))wp_die('Forbidden');
+  check_admin_referer('uaf_export_submissions');
+  $form_filter=absint($_GET['form_id']??0);$search=sanitize_text_field(wp_unslash($_GET['s']??''));
+  $meta_query=array();if($form_filter)$meta_query[]=array('key'=>'_uaf_form_id','value'=>$form_filter,'compare'=>'=');if($search)$meta_query[]=array('key'=>'_uaf_data','value'=>$search,'compare'=>'LIKE');
+  $args=array('post_type'=>self::SUBMISSION,'post_status'=>'private','posts_per_page'=>-1,'orderby'=>'date','order'=>'DESC');if($meta_query)$args['meta_query']=$meta_query;
+  $items=get_posts($args);$columns=array('Date','Form');$rows=array();
+  foreach($items as $item){$data=get_post_meta($item->ID,'_uaf_data',true);$data=is_array($data)?$data:array();$columns=array_unique(array_merge($columns,array_keys($data)));$rows[]=array($item,$data);}
+  nocache_headers();header('Content-Type: text/csv; charset=UTF-8');header('Content-Disposition: attachment; filename=ua-forms-submissions-'.gmdate('Y-m-d').'.csv');
+  $out=fopen('php://output','w');fwrite($out,"\xEF\xBB\xBF");fputcsv($out,$columns);
+  foreach($rows as $row){$line=array();foreach($columns as $column){if($column==='Date')$line[]=get_the_date('Y-m-d H:i',$row[0]);elseif($column==='Form')$line[]=get_post_meta($row[0]->ID,'_uaf_form_title',true);else{$value=$row[1][$column]??'';$line[]=is_array($value)?implode(', ',$value):(string)$value;}}fputcsv($out,$line);}
+  fclose($out);exit;
  }
  public function settings(){
   if(!current_user_can('manage_options'))return;
