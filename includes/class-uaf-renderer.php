@@ -1,0 +1,258 @@
+<?php
+/**
+ * Front-end renderer for v2 block and cell schemas.
+ */
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+final class UAF_Renderer {
+    /**
+     * Render the [ua_form] shortcode.
+     *
+     * @param array|string $atts Shortcode attributes.
+     * @return string
+     */
+    public static function shortcode($atts) {
+        $atts = shortcode_atts(array('id' => 0), (array) $atts, 'ua_form');
+        $form_id = absint($atts['id']);
+        $form = get_post($form_id);
+        if (!$form || $form->post_type !== 'uaf_form' || $form->post_status !== 'publish') {
+            return '';
+        }
+
+        $raw_schema = get_post_meta($form_id, '_uaf_schema', true);
+        $columns = absint(get_post_meta($form_id, '_uaf_columns', true)) ?: 2;
+        $schema = UAF_Schema::normalize($raw_schema, $columns);
+        if (empty($schema['blocks'])) {
+            return '';
+        }
+
+        $dependencies = UAF_Integrations::check_dependencies(array(
+            'schema' => $schema,
+            'settings' => get_post_meta($form_id, '_uaf_form_settings', true),
+        ));
+        if ($dependencies) {
+            if (!current_user_can('manage_options')) {
+                return '';
+            }
+            $html = '<div class="uaf-dependency-notices">';
+            foreach ($dependencies as $dependency) {
+                $html .= '<div class="notice notice-warning"><p>' . esc_html($dependency['message']);
+                $html .= ' <a href="' . esc_url($dependency['install_url']) . '">' . esc_html(uaf_t('Встановити / підключити', 'Install / connect')) . '</a>';
+                $html .= ' · <a href="' . esc_url($dependency['url']) . '" target="_blank" rel="noopener">' . esc_html(uaf_t('Детальніше', 'Details')) . '</a></p></div>';
+            }
+            return $html . '</div>';
+        }
+
+        wp_enqueue_style('uaf-front');
+        wp_enqueue_script('uaf-front');
+        $settings = UAF_Mailer::get_form_settings($form_id);
+        $captcha_a = wp_rand(1, 9);
+        $captcha_b = wp_rand(1, 9);
+        $captcha_payload = $captcha_a . ':' . $captcha_b;
+        $captcha_token = base64_encode($captcha_payload . '|' . hash_hmac('sha256', $captcha_payload, wp_salt('auth')));
+        $has_subscription = self::has_field($schema, 'subscription');
+        $submit_label = $settings['submit_label'] ?: ($has_subscription ? uaf_t('Підписатися', 'Subscribe') : uaf_t('Надіслати', 'Send'));
+
+        ob_start();
+        ?>
+        <form class="uaf-form" data-form="<?php echo esc_attr($form_id); ?>" data-success-message="<?php echo esc_attr($settings['success_message']); ?>" enctype="multipart/form-data">
+            <?php self::subscription_notice(); ?>
+            <div class="uaf-form-grid">
+                <?php foreach ($schema['blocks'] as $block) : ?>
+                    <?php self::render_block($block); ?>
+                    <?php if (!empty($block['new_page'])) : ?>
+                        <div class="uaf-page-break" data-page-break="1"></div>
+                    <?php endif; ?>
+                <?php endforeach; ?>
+            </div>
+            <div class="uaf-honeypot" aria-hidden="true"><label>Company<input name="uaf_company" tabindex="-1" autocomplete="off"></label></div>
+            <input type="hidden" name="form_id" value="<?php echo esc_attr($form_id); ?>">
+            <input type="hidden" name="uaf_nonce" value="<?php echo esc_attr(wp_create_nonce('uaf_submit')); ?>">
+            <input type="hidden" name="uaf_started" value="<?php echo esc_attr(time()); ?>">
+            <div class="uaf-captcha">
+                <label><?php echo esc_html(uaf_t('Перевірка безпеки:', 'Security check:')); ?>
+                    <?php echo (int) $captcha_a; ?> + <?php echo (int) $captcha_b; ?> =
+                    <input type="number" name="uaf_captcha_answer" required inputmode="numeric" aria-label="<?php echo esc_attr(uaf_t('Відповідь', 'Answer')); ?>">
+                </label>
+                <input type="hidden" name="uaf_captcha_token" value="<?php echo esc_attr($captcha_token); ?>">
+            </div>
+            <button class="uaf-submit" type="submit"><?php echo esc_html($submit_label); ?></button>
+            <div class="uaf-feedback" aria-live="polite"></div>
+        </form>
+        <?php
+        return ob_get_clean();
+    }
+
+    /**
+     * Render one block with its own cell grid.
+     *
+     * @param array $block Normalized block.
+     */
+    private static function render_block($block) {
+        $cells = min(4, max(1, absint($block['cells'] ?? 1)));
+        $columns = 'repeat(' . $cells . ', minmax(0, 1fr))';
+        if ($cells === 2 && ($block['ratio'] ?? '') === '33/67') {
+            $columns = '33fr 67fr';
+        } elseif ($cells === 2 && ($block['ratio'] ?? '') === '67/33') {
+            $columns = '67fr 33fr';
+        }
+        echo '<section class="uaf-block" data-block="' . esc_attr($block['id']) . '" style="--uaf-block-columns:' . esc_attr($columns) . '">';
+        if (!empty($block['title'])) {
+            echo '<h3 class="uaf-block-title">' . esc_html($block['title']) . '</h3>';
+        }
+        for ($cell = 0; $cell < $cells; $cell++) {
+            echo '<div class="uaf-cell" data-cell="' . (int) $cell . '">';
+            foreach ((array) $block['fields'] as $field) {
+                if ((int) ($field['cell'] ?? 0) === $cell) {
+                    self::render_field($field);
+                }
+            }
+            echo '</div>';
+        }
+        echo '</section>';
+    }
+
+    /**
+     * Render a field or static element.
+     *
+     * @param array $field Normalized field.
+     */
+    private static function render_field($field) {
+        $type = sanitize_key($field['type'] ?? 'text');
+        $key = sanitize_key($field['key'] ?? '');
+        $name = 'uaf_fields[' . $key . ']';
+        $label = (string) ($field['label'] ?? '');
+        $required = !empty($field['required']);
+        $required_attr = $required ? ' required aria-required="true"' : '';
+        $placeholder = (string) ($field['placeholder'] ?? '');
+        $default = (string) ($field['default'] ?? '');
+        $help = (string) ($field['help'] ?? '');
+
+        if ($type === 'pagebreak') {
+            echo '<div class="uaf-page-break" data-page-break="1"></div>';
+            return;
+        }
+        if ($type === 'divider') {
+            echo '<div class="uaf-item uaf-static"><hr></div>';
+            return;
+        }
+        if ($type === 'heading') {
+            echo '<div class="uaf-item uaf-static"><h3>' . esc_html($label) . '</h3></div>';
+            return;
+        }
+        if ($type === 'paragraph') {
+            echo '<div class="uaf-item uaf-static"><p>' . wp_kses_post($label) . '</p></div>';
+            return;
+        }
+        if ($type === 'image_display') {
+            $image = !empty($field['image_id']) ? wp_get_attachment_image_url(absint($field['image_id']), 'large') : '';
+            if (!$image) {
+                $image = esc_url_raw($field['image_url'] ?? '');
+            }
+            if ($image) {
+                echo '<div class="uaf-item uaf-image-block"><img src="' . esc_url($image) . '" alt="' . esc_attr($label) . '"></div>';
+            }
+            return;
+        }
+
+        echo '<div class="uaf-item uaf-field uaf-field-' . esc_attr($type) . '">';
+        echo '<label for="uaf-' . esc_attr($key) . '">' . esc_html($label);
+        if ($required) {
+            echo ' <span class="uaf-required">*</span>';
+        }
+        echo '</label>';
+
+        $common = ' id="uaf-' . esc_attr($key) . '" name="' . esc_attr($name) . '" placeholder="' . esc_attr($placeholder) . '"' . $required_attr;
+
+        if ($type === 'textarea') {
+            echo '<textarea' . $common . '>' . esc_textarea($default) . '</textarea>';
+        } elseif ($type === 'editor') {
+            echo '<textarea class="uaf-editor" rows="6"' . $common . '>' . esc_textarea($default) . '</textarea>';
+        } elseif ($type === 'select') {
+            $multiple = !empty($field['multiple']);
+            echo '<select' . $common . ($multiple ? ' multiple' : '') . '>';
+            if (!$multiple) {
+                echo '<option value="">' . esc_html(uaf_t('Оберіть…', 'Choose…')) . '</option>';
+            }
+            foreach ((array) ($field['options'] ?? array()) as $option) {
+                echo '<option value="' . esc_attr($option) . '">' . esc_html($option) . '</option>';
+            }
+            echo '</select>';
+        } elseif ($type === 'radio' || $type === 'checkbox') {
+            foreach ((array) ($field['options'] ?? array()) as $index => $option) {
+                $choice_name = $type === 'checkbox' ? $name . '[]' : $name;
+                echo '<label class="uaf-choice"><input type="' . esc_attr($type) . '" name="' . esc_attr($choice_name) . '" value="' . esc_attr($option) . '"' . ($required && $index === 0 ? ' required' : '') . '> ' . esc_html($option) . '</label>';
+            }
+        } elseif ($type === 'file' || $type === 'image') {
+            $accept = $type === 'image' ? 'image/jpeg,image/png,image/webp' : '.pdf,.doc,.docx,.zip,.txt,.jpg,.jpeg,.png,.webp';
+            echo '<input type="file" name="' . esc_attr($name) . '" accept="' . esc_attr($accept) . '"' . $required_attr . '>';
+        } elseif ($type === 'project_select') {
+            $projects = UAF_Integrations::get_projects();
+            echo '<select' . $common . '><option value="">' . esc_html(uaf_t('Оберіть проєкт…', 'Choose a project…')) . '</option>';
+            if (!is_wp_error($projects)) {
+                foreach ($projects as $project) {
+                    echo '<option value="' . (int) $project['id'] . '">' . esc_html($project['name']) . '</option>';
+                }
+            }
+            echo '</select>';
+        } elseif ($type === 'subscription') {
+            echo '<input type="email" autocomplete="email"' . $common . ' value="' . esc_attr($default) . '">';
+        } elseif ($type === 'calculator') {
+            echo '<input type="number" readonly data-uaf-calculator="' . esc_attr($field['formula'] ?? '') . '" min="' . esc_attr($field['min'] ?? 0) . '" max="' . esc_attr($field['max'] ?? 100000) . '" step="' . esc_attr($field['step'] ?? 1) . '"' . $common . '>';
+        } else {
+            $input_type = in_array($type, array('email', 'number', 'url', 'date'), true) ? $type : (in_array($type, array('phone', 'viber', 'telegram'), true) ? 'tel' : 'text');
+            echo '<input type="' . esc_attr($input_type) . '"' . $common . ' value="' . esc_attr($default) . '"';
+            if (in_array($type, array('phone', 'viber', 'telegram'), true)) {
+                echo ' data-uaf-phone="1" data-uaf-phone-mask="' . esc_attr($field['mask'] ?? '+38 (099) 999-99-99') . '" inputmode="tel"';
+            }
+            if ($type === 'number') {
+                echo ' min="' . esc_attr($field['min'] ?? 0) . '" max="' . esc_attr($field['max'] ?? 100000) . '" step="' . esc_attr($field['step'] ?? 1) . '"';
+            }
+            if ($type === 'date') {
+                if (!empty($field['min'])) echo ' min="' . esc_attr($field['min']) . '"';
+                if (!empty($field['max'])) echo ' max="' . esc_attr($field['max']) . '"';
+            }
+            echo '>';
+        }
+
+        if ($help !== '') {
+            echo '<small class="uaf-field-help">' . esc_html($help) . '</small>';
+        }
+        echo '</div>';
+    }
+
+    /**
+     * Detect whether a schema contains a given field type.
+     *
+     * @param array  $schema Schema.
+     * @param string $type Field type.
+     * @return bool
+     */
+    private static function has_field($schema, $type) {
+        foreach ((array) ($schema['blocks'] ?? array()) as $block) {
+            foreach ((array) ($block['fields'] ?? array()) as $field) {
+                if (($field['type'] ?? '') === $type) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Display confirmation and unsubscribe notices.
+     */
+    private static function subscription_notice() {
+        if (!isset($_GET['uaf_subscription'])) {
+            return;
+        }
+        $notice = sanitize_key(wp_unslash($_GET['uaf_subscription']));
+        if ($notice === 'confirmed') {
+            echo '<p class="uaf-subscription-notice" role="status">' . esc_html(uaf_t('Підписку підтверджено.', 'Your subscription is confirmed.')) . '</p>';
+        } elseif ($notice === 'unsubscribed') {
+            echo '<p class="uaf-subscription-notice" role="status">' . esc_html(uaf_t('Ви відписалися від розсилки.', 'You have been unsubscribed.')) . '</p>';
+        }
+    }
+}
