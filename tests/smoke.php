@@ -482,6 +482,11 @@ $service = UAF_PayBox::service(true);
 $status = UAF_PayBox::status(true);
 uaf_test_assert(!is_wp_error($service) && $service['slug'] === 'ua-forms', 'Freemius service details load from the Pay Box REST API.');
 uaf_test_assert(!is_wp_error($status) && !empty($status['premium']), 'Pro entitlement is checked by purchaser email and site domain.');
+
+eval('namespace UAPM\\PayBox; class UPB_Rest { public static function status($request) { return new \\WP_REST_Response(array("state" => "local", "premium" => false), 200); } } function upb_service_id($service) { return 42; }');
+update_option('uaf_settings', array('email' => get_option('admin_email'), 'uapm_mode' => 'remote', 'uapm_hub_url' => 'https://example.com'));
+$remote_status = UAF_PayBox::status(true);
+uaf_test_assert(!is_wp_error($remote_status) && !empty($remote_status['premium']), 'Remote mode uses the configured Pay Box hub even when a local Pay Box API is available.');
 delete_transient('uaf_github_update_manifest');
 $transient = (object) array('response' => array());
 $transient = UAF_GitHub_Updater::instance()->inject_update($transient);
