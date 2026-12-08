@@ -45,6 +45,7 @@ final class UA_Forms {
   add_action('wp_ajax_uaf_save',[$this,'save_form']);
   add_action('wp_ajax_uaf_template_save',[$this,'save_template']);
   add_action('wp_ajax_uaf_template_load',[$this,'load_template']);
+  add_action('wp_ajax_uaf_subscription_terms',[$this,'subscription_terms']);
   add_action('wp_ajax_uaf_submit',[$this,'submit']); add_action('wp_ajax_nopriv_uaf_submit',[$this,'submit']);
   add_action('admin_post_uaf_settings',[$this,'save_settings']);
   add_action('admin_post_uaf_refresh_projects',[$this,'refresh_projects']);
@@ -213,6 +214,19 @@ final class UA_Forms {
   check_ajax_referer('uaf_admin','nonce');if(!current_user_can('manage_options'))wp_send_json_error(['message'=>'Forbidden'],403);
   $id=absint($_POST['id']??0);$p=get_post($id);if(!$p||$p->post_type!==self::TEMPLATE)wp_send_json_error(['message'=>'Template not found'],404);
   wp_send_json_success(['schema'=>$this->schema($id),'settings'=>UAF_Mailer::sanitize_settings(get_post_meta($id,'_uaf_form_settings',true))]);
+ }
+ public function subscription_terms(){
+  check_ajax_referer('uaf_admin','nonce');
+  if(!current_user_can('manage_options'))wp_send_json_error(array('message'=>'Forbidden'),403);
+  $post_type=sanitize_key(wp_unslash($_POST['post_type']??'post'));
+  $taxonomies=array('post'=>'category','product'=>'product_cat','hp_listing'=>'hp_listing_category');
+  if(!isset($taxonomies[$post_type]))wp_send_json_error(array('message'=>'Invalid source'),400);
+  $taxonomy=$taxonomies[$post_type];
+  if(!taxonomy_exists($taxonomy))wp_send_json_success(array('taxonomy'=>$taxonomy,'terms'=>array()));
+  $terms=get_terms(array('taxonomy'=>$taxonomy,'hide_empty'=>false,'number'=>200,'orderby'=>'name','order'=>'ASC'));
+  if(is_wp_error($terms))wp_send_json_error(array('message'=>$terms->get_error_message()),500);
+  $items=array();foreach($terms as $term)$items[]=array('id'=>(int)$term->term_id,'name'=>$term->name);
+  wp_send_json_success(array('taxonomy'=>$taxonomy,'terms'=>$items));
  }
  public function templates(){if(!current_user_can('manage_options'))return;ob_start();echo '<div class="wrap"><h1>UA Forms templates</h1><p>Save a configured form as a reusable template from the builder. Templates are stored on this website.</p><p><a class="button button-primary" href="'.esc_url(admin_url('admin.php?page=ua-forms')).'">Open builder</a></p><ul>';foreach(get_posts(['post_type'=>self::TEMPLATE,'numberposts'=>-1]) as $t)echo '<li>'.esc_html($t->post_title).'</li>';echo '</ul></div>';echo $this->translate_output(ob_get_clean());}
  public function submissions(){if(!current_user_can('manage_options'))return;ob_start();$items=get_posts(['post_type'=>'uaf_submission','numberposts'=>50,'post_status'=>'private']);echo '<div class="wrap"><h1>Form submissions</h1><table class="widefat striped"><thead><tr><th>Date</th><th>Form</th><th>Details</th></tr></thead><tbody>';foreach($items as $p)echo '<tr><td>'.esc_html($p->post_date).'</td><td>'.esc_html(get_post_meta($p->ID,'_uaf_form_title',true)).'</td><td><pre>'.esc_html(get_post_meta($p->ID,'_uaf_data',true)).'</pre></td></tr>';echo '</tbody></table></div>';echo $this->translate_output(ob_get_clean());}
