@@ -24,3 +24,6 @@
 .uaf-progress{order:-1;flex:0 0 100%;height:6px;background:#e5e7eb;border-radius:999px;overflow:hidden}
 .uaf-progress-bar{display:block;width:0;height:100%;background:#2271b1;transition:width .2s ease}
 .uaf-page-count{min-width:80px;text-align:center}
+
+.uaf-cell-legacy{display:flex;flex-direction:row;flex-wrap:wrap;align-items:flex-start;gap:14px}
+.uaf-cell-legacy>.uaf-item{flex:0 0 auto}
