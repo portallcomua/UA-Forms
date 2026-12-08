@@ -32,28 +32,40 @@ final class UAF_Schema {
             return self::normalize_blocks($schema['blocks']);
         }
 
-        $cells = min(4, max(1, absint($legacy_columns)));
+        $blocks = array();
         $fields = array();
-        foreach (array_slice($schema, 0, 100) as $index => $field) {
+        $block_index = 1;
+        foreach (array_slice($schema, 0, 100) as $field) {
             if (!is_array($field)) {
                 continue;
             }
-            $field['cell'] = isset($field['cell']) ? absint($field['cell']) : ($index % $cells);
-            $fields[] = self::normalize_field($field, $cells);
-        }
-
-        return array(
-            'version' => self::VERSION,
-            'blocks' => array(
-                array(
-                    'id' => 'b_1',
+            if (sanitize_key($field['type'] ?? '') === 'pagebreak') {
+                $blocks[] = array(
+                    'id' => 'b_' . $block_index++,
                     'title' => '',
-                    'cells' => $cells,
+                    'cells' => 1,
                     'ratio' => '',
+                    'legacy_layout' => true,
+                    'new_page' => true,
                     'fields' => $fields,
-                ),
-            ),
+                );
+                $fields = array();
+                continue;
+            }
+            $field['cell'] = 0;
+            $fields[] = self::normalize_field($field, 1);
+        }
+        $blocks[] = array(
+            'id' => 'b_' . $block_index,
+            'title' => '',
+            'cells' => 1,
+            'ratio' => '',
+            'legacy_layout' => true,
+            'new_page' => false,
+            'fields' => $fields,
         );
+
+        return array('version' => self::VERSION, 'blocks' => $blocks);
     }
 
     /**
@@ -98,6 +110,7 @@ final class UAF_Schema {
                 'cells' => $cells,
                 'ratio' => $ratio,
                 'new_page' => !empty($block['new_page']),
+                'legacy_layout' => !empty($block['legacy_layout']),
                 'fields' => $fields,
             );
         }
@@ -155,6 +168,7 @@ final class UAF_Schema {
             'help' => sanitize_text_field($field['help'] ?? ''),
             'required' => !empty($field['required']),
             'cell' => min(max(0, $cells - 1), absint($field['cell'] ?? 0)),
+            'width' => min(100, max(10, absint($field['width'] ?? 100))),
             'height' => min(800, max(30, absint($field['height'] ?? 100))),
             'default' => sanitize_text_field($field['default'] ?? ''),
             'options' => $options,
@@ -188,10 +202,10 @@ final class UAF_Schema {
                 $field['block_cells'] = $block['cells'];
                 $field['block_title'] = $block['title'];
                 $field['cell'] = min($block['cells'] - 1, absint($field['cell']));
-                $field['width'] = (int) floor(100 / max(1, $block['cells']));
-                if ($block['cells'] === 2 && $block['ratio'] === '33/67') {
+                $field['width'] = !empty($block['legacy_layout']) ? (int) $field['width'] : (int) floor(100 / max(1, $block['cells']));
+                if (empty($block['legacy_layout']) && $block['cells'] === 2 && $block['ratio'] === '33/67') {
                     $field['width'] = $field['cell'] === 0 ? 33 : 67;
-                } elseif ($block['cells'] === 2 && $block['ratio'] === '67/33') {
+                } elseif (empty($block['legacy_layout']) && $block['cells'] === 2 && $block['ratio'] === '67/33') {
                     $field['width'] = $field['cell'] === 0 ? 67 : 33;
                 }
                 $flat[] = $field;
