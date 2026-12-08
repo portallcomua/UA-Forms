@@ -22,7 +22,7 @@ final class UAF_Renderer {
 		}
 
 		$raw_schema = get_post_meta( $form_id, '_uaf_schema', true );
-		$columns    = absint( get_post_meta( $form_id, '_uaf_columns', true ) ) ?: 2;
+		$columns    = absint( get_post_meta( $form_id, '_uaf_columns', true ) );\n\t\tif ( ! $columns ) {\n\t\t\t$columns = 2;\n\t\t}
 		$schema     = UAF_Schema::normalize( $raw_schema, $columns );
 		if ( empty( $schema['blocks'] ) ) {
 			return '';
@@ -63,7 +63,7 @@ final class UAF_Renderer {
 		$captcha_payload  = $form_id . ':' . $captcha_a . ':' . $captcha_b . ':' . $started;
 		$captcha_token    = base64_encode( $captcha_payload . '|' . hash_hmac( 'sha256', $captcha_payload, wp_salt( 'auth' ) ) );
 		$has_subscription = self::has_field( $schema, 'subscription' );
-		$submit_label     = $settings['submit_label'] ?: ( $has_subscription ? uaf_t( 'Підписатися', 'Subscribe' ) : uaf_t( 'Надіслати', 'Send' ) );
+		$submit_label     = ! empty( $settings['submit_label'] )\n\t\t\t? $settings['submit_label']\n\t\t\t: ( $has_subscription ? uaf_t( 'Підписатися', 'Subscribe' ) : uaf_t( 'Надіслати', 'Send' ) );
 
 		ob_start();
 		?>
