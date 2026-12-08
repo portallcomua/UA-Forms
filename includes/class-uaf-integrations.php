@@ -137,35 +137,45 @@ final class UAF_Integrations {
      * @return array Missing dependency notices.
      */
     public static function check_dependencies($form_or_template) {
-        $data = is_array($form_or_template) ? $form_or_template : array();
-        $encoded = wp_json_encode($data);
-        $missing = array();
+        $schema = is_array($form_or_template) && isset($form_or_template['schema'])
+            ? $form_or_template['schema']
+            : $form_or_template;
+        $settings = is_array($form_or_template) && isset($form_or_template['settings'])
+            ? $form_or_template['settings']
+            : array();
+        $schema = UAF_Schema::normalize($schema);
+        $has_subscription = false;
+        $has_project = false;
+        foreach ($schema['blocks'] as $block) {
+            foreach ($block['fields'] as $field) {
+                if ($field['type'] === 'subscription') $has_subscription = true;
+                if ($field['type'] === 'project_select') $has_project = true;
+            }
+        }
 
-        if (strpos($encoded, 'product') !== false && !(class_exists('WooCommerce') && post_type_exists('product'))) {
+        $missing = array();
+        $subscription = is_array($settings['subscription'] ?? null) ? $settings['subscription'] : array();
+        $source = sanitize_key($subscription['post_type'] ?? 'post');
+
+        if ($has_subscription && $source === 'product' && (!class_exists('WooCommerce') || !post_type_exists('product'))) {
             $missing[] = array(
                 'key' => 'woocommerce',
-                'message' => uaf_t(
-                    'Для роботи підписки на товари необхідно встановити та активувати WooCommerce.',
-                    'WooCommerce must be installed and activated to subscribe to products.'
-                ),
+                'message' => uaf_t('Для роботи підписки на товари необхідно встановити та активувати плагін WooCommerce.', 'WooCommerce must be installed and activated to subscribe to products.'),
                 'url' => UAF_URL_WOOCOMMERCE,
                 'install_url' => admin_url('plugin-install.php?s=woocommerce&tab=search&type=term'),
             );
         }
 
-        if (strpos($encoded, 'hp_listing') !== false && !((defined('HP_FILE') || class_exists('HivePress\\Core')) && post_type_exists('hp_listing'))) {
+        if ($has_subscription && $source === 'hp_listing' && ((!defined('HP_FILE') && !class_exists('HivePress\\Core')) || !post_type_exists('hp_listing'))) {
             $missing[] = array(
                 'key' => 'hivepress',
-                'message' => uaf_t(
-                    'Для роботи підписки на оголошення необхідно встановити та активувати HivePress.',
-                    'HivePress must be installed and activated to subscribe to listings.'
-                ),
+                'message' => uaf_t('Для роботи підписки на оголошення необхідно встановити та активувати плагін HivePress.', 'HivePress must be installed and activated to subscribe to listings.'),
                 'url' => UAF_URL_HIVEPRESS,
                 'install_url' => admin_url('plugin-install.php?s=hivepress&tab=search&type=term'),
             );
         }
 
-        if (strpos($encoded, 'project_select') !== false) {
+        if ($has_project) {
             $projects = self::get_projects();
             if (is_wp_error($projects) || empty($projects)) {
                 $missing[] = array(
@@ -175,7 +185,7 @@ final class UAF_Integrations {
                         is_wp_error($projects) ? 'Connect UA Project Manager in UA Forms settings to use the project field.' : 'There are currently no active projects in UA Project Manager.'
                     ),
                     'url' => UAF_URL_UAPM,
-                    'install_url' => UAF_URL_UAPM,
+                    'install_url' => admin_url('admin.php?page=uaf-settings'),
                 );
             }
         }
