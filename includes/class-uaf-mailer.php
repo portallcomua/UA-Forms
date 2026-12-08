@@ -283,8 +283,23 @@ final class UAF_Mailer {
             wp_send_json_error(array('message' => uaf_t('Перевірка безпеки не пройдена.', 'Security check failed.')), 400);
         }
         $numbers = explode(':', $captcha_parts[0]);
+        $captcha_a = 0;
+        $captcha_b = 0;
+        if (count($numbers) === 4) {
+            if ((int) $numbers[0] !== $form_id || (int) $numbers[3] !== $started) {
+                wp_send_json_error(array('message' => uaf_t('Перевірка безпеки не пройдена.', 'Security check failed.')), 400);
+            }
+            $captcha_a = (int) $numbers[1];
+            $captcha_b = (int) $numbers[2];
+        } elseif (count($numbers) === 2) {
+            // Accept already-open cached forms created before the signed form/time payload update.
+            $captcha_a = (int) $numbers[0];
+            $captcha_b = (int) $numbers[1];
+        } else {
+            wp_send_json_error(array('message' => uaf_t('Перевірка безпеки не пройдена.', 'Security check failed.')), 400);
+        }
         $answer = absint($_POST['uaf_captcha_answer'] ?? -1);
-        if (count($numbers) !== 2 || $answer !== ((int) $numbers[0] + (int) $numbers[1])) {
+        if ($answer !== ($captcha_a + $captcha_b)) {
             wp_send_json_error(array('message' => uaf_t('Неправильна відповідь на перевірку.', 'The security answer is incorrect.')), 400);
         }
 
