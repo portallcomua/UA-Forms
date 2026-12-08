@@ -24,6 +24,7 @@ require_once UAF_PATH . 'includes/class-uaf-integrations.php';
 require_once UAF_PATH . 'includes/class-uaf-schema.php';
 require_once UAF_PATH . 'includes/class-uaf-templates.php';
 require_once UAF_PATH . 'includes/class-uaf-mailer.php';
+require_once UAF_PATH . 'includes/class-uaf-renderer.php';
 
 final class UA_Forms {
  const FORM='uaf_form'; const TEMPLATE='uaf_template'; const SUBSCRIBER='uaf_subscriber'; const OPT='uaf_settings';
@@ -231,19 +232,8 @@ final class UA_Forms {
  public function templates(){if(!current_user_can('manage_options'))return;ob_start();echo '<div class="wrap"><h1>UA Forms templates</h1><p>Save a configured form as a reusable template from the builder. Templates are stored on this website.</p><p><a class="button button-primary" href="'.esc_url(admin_url('admin.php?page=ua-forms')).'">Open builder</a></p><ul>';foreach(get_posts(['post_type'=>self::TEMPLATE,'numberposts'=>-1]) as $t)echo '<li>'.esc_html($t->post_title).'</li>';echo '</ul></div>';echo $this->translate_output(ob_get_clean());}
  public function submissions(){if(!current_user_can('manage_options'))return;ob_start();$items=get_posts(['post_type'=>'uaf_submission','numberposts'=>50,'post_status'=>'private']);echo '<div class="wrap"><h1>Form submissions</h1><table class="widefat striped"><thead><tr><th>Date</th><th>Form</th><th>Details</th></tr></thead><tbody>';foreach($items as $p)echo '<tr><td>'.esc_html($p->post_date).'</td><td>'.esc_html(get_post_meta($p->ID,'_uaf_form_title',true)).'</td><td><pre>'.esc_html(get_post_meta($p->ID,'_uaf_data',true)).'</pre></td></tr>';echo '</tbody></table></div>';echo $this->translate_output(ob_get_clean());}
  public function shortcode($atts){
-  $a=shortcode_atts(['id'=>0],$atts);$id=absint($a['id']);$p=get_post($id);if(!$p||$p->post_type!==self::FORM)return '';$schema=$this->schema($id);if(!$schema)return '';
-  $dependencies=UAF_Integrations::check_dependencies(array('schema'=>$this->raw_schema($id),'settings'=>get_post_meta($id,'_uaf_form_settings',true)));
-  if($dependencies){
-   if(!current_user_can('manage_options'))return '';
-   $notice='<div class="uaf-dependency-notices">';
-   foreach($dependencies as $dependency)$notice.='<div class="notice notice-warning"><p>'.esc_html($dependency['message']).' <a href="'.esc_url($dependency['install_url']).'">'.esc_html($this->message('Install / connect','Встановити / підключити')).'</a> · <a href="'.esc_url($dependency['url']).'" target="_blank" rel="noopener">'.esc_html($this->message('Details','Детальніше')).'</a></p></div>';
-   return $notice.'</div>';
-  }
-  wp_enqueue_style('uaf-front');wp_enqueue_script('uaf-front');if(array_filter($schema,function($f){return isset($f['type'])&&$f['type']==='editor';}))wp_enqueue_editor();$cols=min(4,max(1,absint(get_post_meta($id,'_uaf_columns',true)?:1)));
-  $captcha_a=wp_rand(1,9);$captcha_b=wp_rand(1,9);$captcha_payload=$captcha_a.':'.$captcha_b;$captcha_token=base64_encode($captcha_payload.'|'.hash_hmac('sha256',$captcha_payload,wp_salt('auth')));
-  $is_subscription=(bool)array_filter($schema,function($field){return ($field['type']??'')==='subscription';});
-  $form_settings=UAF_Mailer::get_form_settings($id);$submit_label=$form_settings['submit_label']?:($is_subscription?$this->message('Subscribe','Підписатися'):$this->message('Send','Надіслати'));
-  ob_start();?><form class="uaf-form" data-form="<?php echo $id;?>" enctype="multipart/form-data"><?php if(isset($_GET['uaf_subscription'])){$notice=sanitize_key(wp_unslash($_GET['uaf_subscription']));if($notice==='confirmed')echo '<p class="uaf-subscription-notice" role="status">'.esc_html($this->message('Your subscription is confirmed.','Підписку підтверджено.')).'</p>';elseif($notice==='unsubscribed')echo '<p class="uaf-subscription-notice" role="status">'.esc_html($this->message('You have been unsubscribed.','Ви відписалися від розсилки.')).'</p>';}?><div class="uaf-form-grid" style="--uaf-cols:<?php echo $cols;?>"><?php foreach($schema as $f)$this->front_field($f);?></div><div class="uaf-honeypot" aria-hidden="true"><label>Company<input name="uaf_company" tabindex="-1" autocomplete="off"></label></div><input type="hidden" name="form_id" value="<?php echo $id;?>"><input type="hidden" name="uaf_nonce" value="<?php echo esc_attr(wp_create_nonce('uaf_submit'));?>"><input type="hidden" name="uaf_started" value="<?php echo time();?>"><div class="uaf-captcha"><label>Security check: <?php echo (int)$captcha_a;?> + <?php echo (int)$captcha_b;?> = <input type="number" name="uaf_captcha_answer" required inputmode="numeric" aria-label="Answer to security question"></label><input type="hidden" name="uaf_captcha_token" value="<?php echo esc_attr($captcha_token);?>"></div><button class="uaf-submit" type="submit"><?php echo esc_html($submit_label);?></button><div class="uaf-feedback" aria-live="polite"></div></form><?php return $this->translate_output(ob_get_clean());
+  $this->front_register();
+  return UAF_Renderer::shortcode($atts);
  }
  private function front_field($f){
   $t=$f['type'];$k=sanitize_key($f['key']);$n='uaf_fields['.$k.']';$req=!empty($f['required'])?'required':'';$w=(int)$f['width'];$h=(int)$f['height'];
