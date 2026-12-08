@@ -488,10 +488,15 @@ $legacy_active_row = $wpdb->get_row($wpdb->prepare("SELECT status FROM {$subscri
 uaf_test_assert($legacy_active_row && $legacy_active_row->status === 'unsubscribed', 'Legacy unsubscribe status is synchronized to the new subscriber table.');
 
 update_option('uaf_settings', array('email' => get_option('admin_email'), 'uapm_mode' => 'external', 'uapm_hub_url' => 'https://example.com'));
+update_option('uaf_paybox_account_email', 'purchaser@example.test');
 
 $GLOBALS['uaf_test_premium'] = true;
+$GLOBALS['uaf_test_paybox_request_email'] = '';
 add_filter('pre_http_request', function($pre, $args, $url) {
     if (strpos($url, '/wp-json/upb/v1/service') !== false) {
+        $query = array();
+        parse_str((string) wp_parse_url($url, PHP_URL_QUERY), $query);
+        $GLOBALS['uaf_test_paybox_request_email'] = sanitize_email($query['email'] ?? '');
         $data = array('id' => 42, 'slug' => 'ua-forms', 'enabled' => true, 'price' => '$20', 'checkout_url' => 'https://checkout.freemius.com/product/42/plan/1');
     } elseif (strpos($url, '/wp-json/upb/v1/status') !== false) {
         $data = array('state' => $GLOBALS['uaf_test_premium'] ? 'unlimited' : 'free', 'premium' => (bool) $GLOBALS['uaf_test_premium'], 'days_left' => 0, 'lifetime' => (bool) $GLOBALS['uaf_test_premium']);
@@ -511,13 +516,19 @@ add_filter('pre_http_request', function($pre, $args, $url) {
 $service = UAF_PayBox::service(true);
 $status = UAF_PayBox::status(true);
 uaf_test_assert(!is_wp_error($service) && $service['slug'] === 'ua-forms', 'Freemius service details load from the Pay Box REST API.');
+uaf_test_assert($GLOBALS['uaf_test_paybox_request_email'] === 'purchaser@example.test', 'Pay Box consistently uses the configured Freemius purchaser email.');
 uaf_test_assert(!is_wp_error($status) && !empty($status['premium']), 'Pro entitlement is checked by purchaser email and site domain.');
+ob_start();
+UAF_PayBox::render_settings();
+$paybox_settings_html = ob_get_clean();
+uaf_test_assert(strpos($paybox_settings_html, 'uaf_paybox_save_email') !== false && strpos($paybox_settings_html, 'uaf_paybox_refresh_status') !== false, 'Pay Box settings provide purchaser email and manual entitlement refresh controls.');
 
 eval('namespace UAPM\\PayBox; class UPB_Rest { public static function status($request) { return new \\WP_REST_Response(array("state" => "local", "premium" => false), 200); } } function upb_service_id($service) { return 42; }');
 update_option('uaf_settings', array('email' => get_option('admin_email'), 'uapm_mode' => 'remote', 'uapm_hub_url' => 'https://example.com'));
 $remote_status = UAF_PayBox::status(true);
 uaf_test_assert(!is_wp_error($remote_status) && !empty($remote_status['premium']), 'Remote mode uses the configured Pay Box hub even when a local Pay Box API is available.');
 delete_transient('uaf_github_update_manifest');
+delete_option('uaf_paybox_account_email');
 $transient = (object) array('response' => array());
 $transient = UAF_GitHub_Updater::instance()->inject_update($transient);
 uaf_test_assert(isset($transient->response[plugin_basename(UAF_FILE)]), 'A valid Pro entitlement enables GitHub release updates.');
