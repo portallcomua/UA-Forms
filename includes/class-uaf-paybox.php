@@ -372,17 +372,16 @@ final class UAF_PayBox {
             return;
         }
 
+        echo '<hr><h2>' . esc_html(uaf_t('UA Forms PRO', 'UA Forms Pro')) . '</h2>';
+        self::render_privat_request();
+
         $status = self::status();
         if (is_wp_error($status)) {
-            echo '<hr><h2>' . esc_html(uaf_t('UA Forms PRO', 'UA Forms Pro')) . '</h2>';
             echo '<div class="notice notice-warning inline"><p>' . esc_html($status->get_error_message()) . '</p></div>';
             return;
         }
         $is_premium = !empty($status['premium']);
         $notice = sanitize_key(wp_unslash($_GET['uaf_paybox'] ?? ''));
-
-        echo '<hr><h2>' . esc_html(uaf_t('UA Forms PRO', 'UA Forms Pro')) . '</h2>';
-        self::render_privat_request();
 
         if ($is_premium) {
             if (!empty($status['lifetime'])) {
