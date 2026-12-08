@@ -74,7 +74,7 @@ function setupWizard(form){
   for(const wrapper of requiredEditors){
    const textarea=wrapper.querySelector('textarea');
    const value=textarea?String(textarea.value||''):'';
-   const plain=value.replace(/<[^>]*>/g,'').replace(/&nbsp;|&#160;|\\s/g,'').trim();
+   const plain=value.replace(/<[^>]*>/g,'').replace(/&nbsp;|&#160;|\s/g,'').trim();
    if(!plain){
     if(textarea){textarea.setAttribute('aria-invalid','true');if(window.tinyMCE&&window.tinyMCE.get(textarea.id))window.tinyMCE.get(textarea.id).focus();else textarea.focus();}
     return false;
