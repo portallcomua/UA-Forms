@@ -135,7 +135,7 @@ final class UA_Forms {
   $post=$id?get_post($id):$template_post;
   $schema=$id?$this->schema($id):($template_post?$this->schema($template_id):[]);
   $initial_schema=$id?$this->raw_schema($id):($template_post?$this->raw_schema($template_id):UAF_Schema::normalize(array()));
-  $initial_settings=$id?UAF_Mailer::get_form_settings($id):($template_post?UAF_Mailer::sanitize_settings(get_post_meta($template_id,'_uaf_form_settings',true)):UAF_Mailer::get_form_settings(0));
+  $initial_settings=$id?UAF_Mailer::sanitize_settings(get_post_meta($id,'_uaf_form_settings',true)):($template_post?UAF_Mailer::sanitize_settings(get_post_meta($template_id,'_uaf_form_settings',true)):UAF_Mailer::sanitize_settings(array()));
   if(!empty($_GET['uaf_preview'])&&$post&&$post->post_type===self::FORM){$this->front_register();echo '<div class="wrap"><h1>'.esc_html($post->post_title).' — '.esc_html($this->message('Preview','Попередній перегляд')).'</h1><p><a class="button" href="'.esc_url(admin_url('admin.php?page=ua-forms&form='.$id)).'">'.esc_html($this->message('Back to builder','Повернутися до конструктора')).'</a></p>';echo do_shortcode('[ua_form id="'.$id.'"]');echo '</div>';return;}
   ob_start();
   $templates=get_posts(['post_type'=>self::TEMPLATE,'numberposts'=>-1,'post_status'=>'publish']);
