@@ -241,7 +241,7 @@ function renderProperties(){
   if(id==='uaf-prop-cell')f.cell=Number(el.value);
   if(id==='uaf-prop-default')f.default=el.value;
   if(id==='uaf-prop-mask')f.mask=el.value;
-  if(id==='uaf-prop-options')f.options=el.value.split('\\n').map(x=>x.trim()).filter(Boolean);
+  if(id==='uaf-prop-options')f.options=el.value.split('\n').map(x=>x.trim()).filter(Boolean);
   if(id==='uaf-prop-multiple')f.multiple=el.checked;
   if(id==='uaf-prop-teeny')f.editor_teeny=el.checked;
   if(id==='uaf-prop-min')f.min=el.value;
