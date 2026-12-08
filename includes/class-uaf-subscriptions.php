@@ -129,7 +129,8 @@ final class UAF_Subscriptions {
 				$email
 			)
 		);
-		$data     = array(
+		$legacy_confirmed_at = get_post_meta( $legacy->ID, '_uaf_confirmed_at', true );
+		$data                 = array(
 			'email'             => $email,
 			'form_id'           => 0,
 			'post_type'         => 'post',
@@ -141,7 +142,7 @@ final class UAF_Subscriptions {
 			'return_url'        => wp_validate_redirect( (string) get_post_meta( $legacy->ID, '_uaf_return_url', true ), home_url( '/' ) ),
 			'created_at'        => $legacy->post_date ? $legacy->post_date : current_time( 'mysql' ),
 			'confirmed_at'      => $status === 'active'
-				? ( get_post_meta( $legacy->ID, '_uaf_confirmed_at', true ) ?: current_time( 'mysql' ) )
+				? ( $legacy_confirmed_at ? $legacy_confirmed_at : current_time( 'mysql' ) )
 				: null,
 		);
 
