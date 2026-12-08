@@ -157,6 +157,17 @@ $p.find('#uaf-prop-key').on('change',function(){
   else this.value=f.key;
 });
 }
+function refreshDependencyNotices(){
+ const $target=$('#uaf-builder-dependencies');if(!$target.length)return;
+ $.post(UAFAdmin.ajax,{action:'uaf_check_dependencies',nonce:UAFAdmin.nonce,schema:JSON.stringify(schema),settings:JSON.stringify(settings)}).done(r=>{
+  if(!r.success||!Array.isArray(r.data))return;
+  let html='';
+  r.data.forEach(item=>{
+   html+='<div class="notice notice-warning inline"><p>'+esc(item.message)+' <a href="'+esc(item.install_url)+'">'+tr('Install / connect','Встановити / підключити')+'</a> · <a href="'+esc(item.url)+'" target="_blank" rel="noopener">'+tr('Details','Детальніше')+'</a></p></div>';
+  });
+  $target.html(html);
+ });
+}
 function renderSettings(){
  const $box=$('#uaf-form-settings');if(!$box.length)return;
  settings.subscription=settings.subscription||{post_type:'post',taxonomy:'category',term_ids:[]};
@@ -177,6 +188,7 @@ function renderSettings(){
   if(this.id==='uaf-setting-success')settings.success_message=this.value;
  });
  if(hasSubscription)loadSubscriptionTerms();
+ refreshDependencyNotices();
 }
 function loadSubscriptionTerms(){
  const source=settings.subscription.post_type||'post';
@@ -195,7 +207,7 @@ function loadSubscriptionTerms(){
 $(document).on('change','#uaf-sub-source',function(){
  const map={post:'category',product:'product_cat',hp_listing:'hp_listing_category'};
  settings.subscription={post_type:this.value,taxonomy:map[this.value],term_ids:[]};
- loadSubscriptionTerms();
+ loadSubscriptionTerms();refreshDependencyNotices();
 });
 function saveForm(){
  const $button=$('#uaf-save');$button.prop('disabled',true);$('#uaf-status').text(tr('Saving…','Збереження…'));
