@@ -83,7 +83,7 @@ final class UAF_Builder {
         }
         $schema = UAF_Schema::normalize(get_post_meta($id, '_uaf_schema', true));
         wp_send_json_success(array(
-            'schema' => UAF_Schema::flatten($schema),
+            'schema' => $schema,
             'settings' => UAF_Mailer::sanitize_settings(get_post_meta($id, '_uaf_form_settings', true)),
         ));
     }
