@@ -22,52 +22,48 @@ fs.mkdirSync(output, { recursive: true });
 fs.mkdirSync(path.join(output, 'assets'), { recursive: true });
 
 let php = read(path.join(root, 'ua-forms.php'));
+let adminPhp = read(path.join(root, 'includes', 'class-uaf-admin.php'));
 
-// WordPress.org Free keeps the complete form builder and all non-payment form features.
-// Only the central paid checkout/entitlement bridge and the private GitHub updater are removed.
-php = php.split(String.fromCharCode(10)).filter(line =>
+// Free keeps all form functionality, but excludes the Pro Pay Box bridge and
+// the private GitHub updater from both the entry point and admin controller.
+adminPhp = adminPhp.split(String.fromCharCode(10)).filter(line =>
   !line.includes("add_action('init',[$this,'register_paybox_service'],30);") &&
   !line.includes("add_action('admin_post_uaf_refresh_price',[$this,'refresh_price']);") &&
   !line.includes("add_action('admin_post_uaf_check_updates',[$this,'check_updates']);") &&
-  !line.includes("add_action('uapm_pro_access_changed',[$this,'uapm_access_changed'],10,5);")
+  !line.includes("add_action('uapm_pro_access_changed',[$this,'uapm_access_changed'],10,5);") &&
+  !line.includes("if(file_exists(UAF_PATH.'includes/class-uaf-github-updater.php'))")
 ).join(String.fromCharCode(10));
-php = php.replace(
-  /  if\(file_exists\(UAF_PATH\.?'includes\/class-uaf-github-updater\.php'\)\)[\s\S]*?\n /,
-  ' '
-);
-php = replaceRequired(
-  php,
+
+adminPhp = replaceRequired(
+  adminPhp,
   / public function register_paybox_service\(\)\{[\s\S]*?(?= public function builder\(\))/,
   '',
   'Pay Box service registration methods'
 );
-const checkStart = php.indexOf(' public function check_updates(){');
-const checkEnd = php.indexOf(' public function refresh_projects(){', checkStart);
+
+const checkStart = adminPhp.indexOf(' public function check_updates(){');
+const checkEnd = adminPhp.indexOf(' public function refresh_projects(){', checkStart);
 if (checkStart < 0 || checkEnd < 0) fail('could not remove the private GitHub update-check handler');
-php = php.slice(0, checkStart) + php.slice(checkEnd);
-php = php.split(String.fromCharCode(10)).filter(line =>
+adminPhp = adminPhp.slice(0, checkStart) + adminPhp.slice(checkEnd);
+
+adminPhp = adminPhp.split(String.fromCharCode(10)).filter(line =>
   !line.includes("if(class_exists('UAF_GitHub_Updater')):")
 ).join(String.fromCharCode(10));
-php = replaceRequired(
-  php,
-  / private function get_price\(\)\{[\s\S]*?(?=\n\}\n\nadd_action\('plugins_loaded')/,
-  '',
-  'remaining Pay Box pricing and checkout methods'
-);
 
-php = php.replace(
-  /  if\(file_exists\(UAF_PATH\s*\.\s*'includes\/class-uaf-github-updater\.php'\)\)\s*\{[\s\S]*?\n  \}\n/,
-  ''
-);
+const payboxStart = adminPhp.indexOf(' private function get_price(){');
+const classClose = adminPhp.lastIndexOf('\n}');
+if (payboxStart < 0 || classClose < payboxStart) fail('could not locate all Pay Box helper methods');
+adminPhp = adminPhp.slice(0, payboxStart) + adminPhp.slice(classClose);
 
 if (
-  /upb_|UAF_PayBox|UAF_GitHub_Updater|class-uaf-github-updater|uaf_pro_user_id|allowed_install|uaf_free_site/.test(php) ||
-  php.includes('UAPM\\PayBox')
+  /upb_|UAF_PayBox|UAF_GitHub_Updater|class-uaf-github-updater|uaf_pro_user_id|allowed_install|uaf_free_site/.test(php + adminPhp) ||
+  (php + adminPhp).includes('UAPM\\\\PayBox')
 ) {
   fail('paid checkout, private updater, or hostname lock remained in Free PHP');
 }
 
 write(path.join(output, 'ua-forms.php'), php);
+write(path.join(output, 'includes', 'class-uaf-admin.php'), adminPhp);
 fs.copyFileSync(path.join(root, 'readme.txt'), path.join(output, 'readme.txt'));
 
 for (const file of ['admin.css', 'admin.js', 'builder-v2.js', 'front.css', 'front.js', 'block.js']) {
@@ -96,7 +92,9 @@ const requiredFiles = [
   'includes/class-uaf-renderer.php',
   'includes/class-uaf-subscriptions.php',
   'includes/class-uaf-builder.php',
-  'includes/class-uaf-widget.php'
+  'includes/class-uaf-widget.php',
+  'includes/class-uaf-admin.php',
+  'includes/class-uaf-admin-promo.php'
 ];
 for (const file of requiredFiles) {
   if (!fs.existsSync(path.join(output, file))) fail('missing required file ' + file);
