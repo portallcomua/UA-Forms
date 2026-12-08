@@ -32,7 +32,7 @@ try {
   };
 
   await dragMouse(
-    page.locator('.uaf-palette-item[data-type="phone"]'),
+    page.locator('.uaf-palette-item[data-type="phone"] > span').first(),
     page.locator('.uaf-block[data-block-id="b_1"] .uaf-cell-canvas[data-cell="1"]')
   );
   await page.locator('.uaf-field-card').nth(2).waitFor();
