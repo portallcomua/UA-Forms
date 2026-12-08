@@ -50,6 +50,11 @@ final class UAF_PayBox {
     }
 
     private static function account_email() {
+        $saved_email = sanitize_email(get_option('uaf_paybox_account_email', ''));
+        if (is_email($saved_email)) {
+            return $saved_email;
+        }
+
         $user = wp_get_current_user();
         if ($user && is_email($user->user_email) && user_can($user, 'manage_options')) {
             return sanitize_email($user->user_email);
@@ -256,6 +261,13 @@ final class UAF_PayBox {
                 'uaf_paybox_status_invalid',
                 uaf_t('Pay Box повернув некоректний статус PRO.', 'Pay Box returned an invalid Pro status.')
             );
+        }
+
+        if (!empty($data['premium'])) {
+            $account_email = self::account_email();
+            if (is_email($account_email) && get_option('uaf_paybox_account_email') !== $account_email) {
+                update_option('uaf_paybox_account_email', $account_email, false);
+            }
         }
 
         set_transient($cache_key, $data, 5 * MINUTE_IN_SECONDS);
