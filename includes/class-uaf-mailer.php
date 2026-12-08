@@ -386,7 +386,7 @@ final class UAF_Mailer {
 		}
 		set_transient( $rate_key, $rate + 1, 10 * MINUTE_IN_SECONDS );
 
-		$schema = UAF_Schema::normalize( get_post_meta( $form_id, '_uaf_schema', true ), get_post_meta( $form_id, '_uaf_columns', true ) ?: 1 );
+		$columns = absint( get_post_meta( $form_id, '_uaf_columns', true ) );\n\t\tif ( ! $columns ) {\n\t\t\t$columns = 1;\n\t\t}\n\t\t$schema = UAF_Schema::normalize( get_post_meta( $form_id, '_uaf_schema', true ), $columns );
 		if ( UAF_Schema::has_field_type( $schema, 'calculator' ) && ( ! class_exists( 'UAF_PayBox' ) || ! UAF_PayBox::is_premium() ) ) {
 			wp_send_json_error( array( 'message' => uaf_t( 'Поле калькулятора доступне лише у PRO.', 'The calculator field is available in Pro only.' ) ), 403 );
 		}
