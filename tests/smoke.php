@@ -926,7 +926,7 @@ add_filter(
 			);
 		} elseif ( strpos( $url, 'raw.githubusercontent.com/portallcomua/UA-Forms/main/update.json' ) !== false ) {
 			$data = array(
-				'version'      => '2.0.1',
+				'version'      => '2.0.2',
 				'package'      => 'https://github.com/portallcomua/UA-Forms/releases/latest/download/ua-forms-pro.zip',
 				'tested'       => '6.9',
 				'requires'     => '6.0',
