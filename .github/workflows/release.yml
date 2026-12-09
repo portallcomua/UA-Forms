@@ -2,9 +2,9 @@ name: Build and publish UA Forms Free and Pro packages
 
 on:
   push:
-    tags:
-      - "v*"
-      - "[0-9]*"
+    branches: [main]
+    paths-ignore:
+      - "update.json"
   workflow_dispatch:
 
 permissions:
