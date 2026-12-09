@@ -16,9 +16,10 @@ if ( ! class_exists( 'UA_Tools_Admin_Promo', false ) ) {
 			add_action(
 				'admin_menu',
 				function () use ( $slug, $title ) {
-					add_options_page(
+					add_submenu_page(
+						'ua-forms',
 						$title . ' — ' . ( strpos( (string) get_locale(), 'uk' ) === 0 ? 'Реклама' : 'Promotion' ),
-						$title . ' — ' . ( strpos( (string) get_locale(), 'uk' ) === 0 ? 'Реклама' : 'Promotion' ),
+						( strpos( (string) get_locale(), 'uk' ) === 0 ? 'Реклама' : 'Promotion' ),
 						'manage_options',
 						'ua-tools-promo-' . $slug,
 						function () use ( $slug ) {
@@ -66,7 +67,7 @@ if ( ! class_exists( 'UA_Tools_Admin_Promo', false ) ) {
 			);
 			$uk       = strpos( (string) get_locale(), 'uk' ) === 0;
 			$save_url = admin_url( 'options.php' );
-			echo '<div class="wrap"><h1>' . esc_html( self::$items[ $slug ]['title'] ) . ' — ' . esc_html( $uk ? 'Блок «Всі плагіни» та реклама' : 'All plugins and advertising' ) . '</h1>';
+			echo '<div class="wrap"><h1>' . esc_html( self::$items[ $slug ]['title'] ) . ' — ' . esc_html( $uk ? 'Налаштування реклами' : 'Advertising settings' ) . '</h1>';
 			echo '<form method="post" action="' . esc_url( $save_url ) . '">';
 			settings_fields( 'ua_tools_admin_promo_group_' . $slug );
 			echo '<input type="hidden" name="' . esc_attr( self::option_key( $slug ) ) . '[enabled]" value="0">';
@@ -157,7 +158,11 @@ if ( ! class_exists( 'UA_Tools_Admin_Promo', false ) ) {
 		}
 
 		public static function render_footer( $slug ) {
-			if ( ! current_user_can( 'manage_options' ) ) {
+			if ( ! current_user_can( 'manage_options' ) || ! function_exists( 'get_current_screen' ) ) {
+				return;
+			}
+			$screen = get_current_screen();
+			if ( ! $screen || false === strpos( (string) $screen->id, 'ua-forms' ) ) {
 				return;
 			}
 			$o = get_option( self::option_key( $slug ), array() );
