@@ -22,6 +22,7 @@ final class UAF_GitHub_Updater {
 	private function __construct() {
 		add_filter( 'pre_set_site_transient_update_plugins', array( $this, 'inject_update' ) );
 		add_filter( 'plugins_api', array( $this, 'plugin_information' ), 20, 3 );
+		add_action( 'upgrader_process_complete', array( $this, 'clear_cache' ), 10, 2 );
 	}
 
 	private function plugin_file() {
@@ -111,6 +112,21 @@ final class UAF_GitHub_Updater {
 			unset( $transient->response[ $this->plugin_file() ] );
 		}
 		return $transient;
+	}
+
+	/**
+	 * Clear cached release metadata after UA Forms has been upgraded.
+	 */
+	public function clear_cache( $upgrader, $options ) {
+		if ( empty( $options['action'] ) || $options['action'] !== 'update' || empty( $options['type'] ) || $options['type'] !== 'plugin' ) {
+			return;
+		}
+		$plugins = isset( $options['plugins'] ) && is_array( $options['plugins'] ) ? $options['plugins'] : array();
+		if ( ! in_array( $this->plugin_file(), $plugins, true ) ) {
+			return;
+		}
+		delete_transient( 'uaf_github_update_manifest' );
+		delete_site_transient( 'update_plugins' );
 	}
 
 	public function plugin_information( $result, $action, $args ) {
